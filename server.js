@@ -137,7 +137,7 @@ function files(req, res, p, P, user, admin) {
 const GAME_TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.txt': 'text/plain; charset=utf-8',
   '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp', '.svg': 'image/svg+xml',
   '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.wav': 'audio/wav', '.woff2': 'font/woff2', '.ico': 'image/x-icon' };
-const MAX_GAME = 4 * 1024 * 1024;
+const MAX_GAME = 12 * 1024 * 1024;
 const findGame = slug => { for (const P of Object.values(db.projects)) if (P.games && P.games[slug]) return [P, P.games[slug]]; return []; };
 function serveGame(req, res, u, p) { // GET /g/<slug>/<path>
   const [P, g] = findGame(p[1]);
@@ -165,7 +165,7 @@ async function adminGames(req, res, p, P) { // admin only: list / upload / delet
   if (req.method === 'GET') return json(res, 200, Object.values(P.games || {}).map(g => ({ slug: g.slug, name: g.name, files: Object.keys(g.files).length, size: Object.values(g.files).reduce((n, f) => n + Buffer.byteLength(f.data, 'base64'), 0), created: g.created })));
   if (req.method === 'DELETE' && slug) { if (!P.games?.[slug]) return json(res, 404, { error: 'not found' }); delete P.games[slug]; save(); return json(res, 200, { ok: true }); }
   if (req.method === 'POST') {
-    const b = await body(req, 6e6); if (!b || !Array.isArray(b.files)) return json(res, 400, { error: 'files required' });
+    const b = await body(req, 18e6); if (!b || !Array.isArray(b.files)) return json(res, 400, { error: 'files required' });
     const name = String(b.slug || '').toLowerCase();
     if (!/^[a-z0-9][a-z0-9-]{1,29}$/.test(name)) return json(res, 400, { error: '게임 주소는 영어 소문자·숫자·-(2~30자)만 가능해요' });
     const [oP] = findGame(name); if (oP && oP !== P) return json(res, 409, { error: '이미 쓰는 주소예요' });
@@ -175,7 +175,7 @@ async function adminGames(req, res, p, P) { // admin only: list / upload / delet
       const ext = path.extname(rel).toLowerCase();
       if (!rel || rel.split('/').some(s => s === '..' || s === '' || s.startsWith('.')) || !GAME_TYPES[ext]) return json(res, 400, { error: '올릴 수 없는 파일: ' + rel });
       const size = Buffer.byteLength(String(f.data || ''), 'base64'); total += size;
-      if (total > MAX_GAME) return json(res, 413, { error: '게임 전체 크기는 4MB까지예요' });
+      if (total > MAX_GAME) return json(res, 413, { error: '게임 전체 크기는 12MB까지예요' });
       files[rel] = { type: GAME_TYPES[ext], data: String(f.data || '') };
     }
     if (!files['index.html']) { const h = Object.keys(files).filter(k => k.endsWith('.html')); if (h.length === 1) { files['index.html'] = files[h[0]]; delete files[h[0]]; } }
