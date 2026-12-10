@@ -2,7 +2,11 @@
 <title>GameBase 콘솔</title>
 <style>
 body{margin:0;font:14px system-ui,sans-serif;background:#0f1220;color:#e6e8f0}
-header{padding:14px 20px;background:#171b2f;display:flex;gap:12px;align-items:center}
+header{padding:12px 14px;background:#171b2f;display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center}
+header .sp{flex:1 1 0;min-width:0}
+header input{flex:1 1 160px;min-width:0}
+button,a{white-space:nowrap}
+@media(max-width:600px){main{padding:12px}header .muted{display:none}.card{overflow-x:auto}}
 header b{font-size:18px;color:#ffb74d}main{padding:20px;max-width:1000px;margin:auto}
 input,select,button{background:#1f2440;color:#e6e8f0;border:1px solid #333a63;border-radius:6px;padding:7px 10px}
 button{cursor:pointer;background:#3949ab}button:hover{background:#4a5bd0}
@@ -12,8 +16,8 @@ table{width:100%;border-collapse:collapse}td,th{padding:5px 6px;text-align:left;
 pre{background:#0b0e1a;padding:8px;border-radius:6px;overflow:auto;max-height:240px;font-size:12px}
 a{color:#80cbc4}.muted{color:#8a90b0}
 </style></head><body>
-<header><b>🎮 GameBase</b><span class="muted">게임용 미니 Firebase</span><span style="flex:1"></span>
-<input id="key" type="password" placeholder="Admin Key" size="22"><select id="proj" onchange="load()"></select><button onclick="load()">연결</button><button onclick="newProj()">+ 프로젝트</button><a href="/demo.html">데모 게임 →</a></header>
+<header><b>🎮 GameBase</b><span class="muted">게임용 미니 Firebase</span><span class="sp"></span>
+<input id="key" type="password" placeholder="Admin Key"><select id="proj" onchange="load()"></select><button onclick="load()">연결</button><button onclick="newProj()">+ 프로젝트</button><a href="/demo.html">데모 게임 →</a></header>
 <main><p id="msg" class="muted">서버 시작 시 터미널에 출력된 Admin Key를 입력하세요.</p><div id="out" class="grid"></div></main>
 <script>
 const $=s=>document.querySelector(s);
