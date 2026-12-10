@@ -112,12 +112,13 @@ function files(req, res, p, P, user, admin) {
 const server = http.createServer(async (req, res) => {
   const u = new URL(req.url, 'http://x'); const p = u.pathname.split('/').filter(Boolean);
   if (req.method === 'OPTIONS') { res.writeHead(204, { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' }); return res.end(); }
+  if (u.pathname === '/healthz') return json(res, 200, { ok: true });
   if (p[0] !== 'api') { // static
     let f = path.join(PUB, u.pathname === '/' ? 'index.html' : u.pathname);
     if (!f.startsWith(PUB) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); return res.end('Not found'); }
     res.writeHead(200, { 'content-type': MIME[path.extname(f)] || 'application/octet-stream' }); return fs.createReadStream(f).pipe(res);
   }
-  const ip = req.socket.remoteAddress, authRoute = p[1] === 'auth' && req.method === 'POST';
+  const ip = (process.env.TRUST_PROXY && req.headers['x-forwarded-for']?.split(',').pop().trim()) || req.socket.remoteAddress, authRoute = p[1] === 'auth' && req.method === 'POST';
   if (limited(ip + (authRoute ? ':auth' : ''), authRoute ? 20 : 300)) return json(res, 429, { error: 'rate limit exceeded' });
   const admin = req.headers['x-admin-key'] === db.adminKey;
   if (p[1] === 'admin' && p[2] === 'projects') { // project management (admin only)
@@ -255,5 +256,5 @@ wss.on('connection', (ws, req) => {
   ws.on('close', () => { leave(); for (const s of mySubs) subs.delete(s); });
 });
 
-if (require.main === module) server.listen(PORT, () => console.log(`GameBase running on http://localhost:${PORT}\nAdmin key: ${db.adminKey}`));
+if (require.main === module) server.listen(PORT, '0.0.0.0', () => console.log(`GameBase running on http://localhost:${PORT}\nAdmin key: ${process.env.ADMIN_KEY ? '(from ADMIN_KEY env)' : db.adminKey}`));
 module.exports = { server };

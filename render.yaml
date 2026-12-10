@@ -1,0 +1,14 @@
+# Render Blueprint: New > Blueprint > select this repo. Persistent disk requires a paid plan.
+services:
+  - type: web
+    name: gamebase
+    runtime: docker
+    plan: starter
+    healthCheckPath: /healthz
+    envVars:
+      - key: ADMIN_KEY
+        generateValue: true
+    disk:
+      name: gamebase-data
+      mountPath: /data
+      sizeGB: 1

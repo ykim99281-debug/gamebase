@@ -1,0 +1,17 @@
+# fly launch --copy-config --no-deploy && fly volumes create gamebase_data --size 1
+# fly secrets set ADMIN_KEY=$(openssl rand -hex 16) && fly deploy
+app = "gamebase"
+primary_region = "nrt"
+[build]
+[http_service]
+  internal_port = 3000
+  force_https = true
+  auto_stop_machines = "off"
+  min_machines_running = 1
+  [[http_service.checks]]
+    path = "/healthz"
+    interval = "30s"
+    timeout = "3s"
+[mounts]
+  source = "gamebase_data"
+  destination = "/data"
