@@ -1,0 +1,259 @@
+// GameBase — a tiny self-hosted "Firebase for games": auth, realtime DB, rules, leaderboards, rooms.
+const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto');
+const { WebSocketServer } = require('ws');
+
+const PORT = process.env.PORT || 3000;
+const DATA_FILE = process.env.DATA_FILE || path.join(__dirname, 'data.json');
+const PUB = path.join(__dirname, 'public');
+
+// ---------- storage (JSON file, debounced) ----------
+let db = { secret: crypto.randomBytes(32).toString('hex'), adminKey: crypto.randomBytes(12).toString('hex'), projects: {} };
+if (fs.existsSync(DATA_FILE)) db = { ...db, ...JSON.parse(fs.readFileSync(DATA_FILE, 'utf8')) };
+const UPLOADS = process.env.UPLOAD_DIR || path.join(__dirname, 'uploads');
+function newProject(name, id) {
+  id = id || crypto.randomBytes(4).toString('hex');
+  return db.projects[id] = { id, name, apiKey: 'gb_' + crypto.randomBytes(12).toString('hex'), users: {}, docs: {}, boards: {}, rules: {}, files: {} };
+}
+if (db.users) { // migrate single-project data (v1)
+  const d = newProject('default', 'default'); Object.assign(d, { users: db.users, docs: db.docs, boards: db.boards, rules: db.rules, files: {} });
+  delete db.users; delete db.docs; delete db.boards; delete db.rules;
+}
+if (!db.projects.default) newProject('default', 'default');
+const projectByKey = k => Object.values(db.projects).find(p => p.apiKey === k);
+if (process.env.ADMIN_KEY) db.adminKey = process.env.ADMIN_KEY;
+let t = null;
+const save = () => { clearTimeout(t); t = setTimeout(() => fs.writeFile(DATA_FILE, JSON.stringify(db), () => {}), 200); };
+save();
+
+// ---------- auth ----------
+const b64 = b => Buffer.from(b).toString('base64url');
+const sign = p => { const body = b64(JSON.stringify(p)); return body + '.' + crypto.createHmac('sha256', db.secret).update(body).digest('base64url'); };
+function verify(tok, P) {
+  if (!tok) return null; const [body, sig] = tok.split('.');
+  const exp = crypto.createHmac('sha256', db.secret).update(body || '').digest('base64url');
+  if (!sig || sig.length !== exp.length || !crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(exp))) return null;
+  try { const p = JSON.parse(Buffer.from(body, 'base64url')); return p.exp > Date.now() && p.pid === P.id ? p : null; } catch { return null; }
+}
+const hash = (pw, salt) => crypto.scryptSync(pw, salt, 32).toString('hex');
+const issue = (P, u) => sign({ pid: P.id, uid: u.id, name: u.name, exp: Date.now() + 7 * 864e5 });
+
+// ---------- rules: public | auth | owner | none ----------
+const DEFAULT_RULE = { read: 'auth', write: 'owner' };
+const rule = (P, col) => ({ ...DEFAULT_RULE, ...(P.rules[col] || {}) });
+function allowed(P, kind, col, doc, uid, admin) {
+  if (admin) return true;
+  const r = rule(P, col)[kind];
+  if (r === 'public') return true;
+  if (r === 'none') return false;
+  if (!uid) return false;
+  if (r === 'auth') return true;
+  if (r === 'owner') return doc ? doc._owner === uid : true; // creating is allowed for any signed-in user
+  return false;
+}
+
+// ---------- realtime ----------
+const subs = new Set();   // {ws, col, id}
+const rooms = new Map();  // name -> Map(connId -> {id,name,state,ws})
+function emitChange(P, col, id, doc) {
+  for (const s of subs) {
+    if (s.P !== P || s.col !== col || (s.id && s.id !== id)) continue;
+    if (doc && !allowed(s.P, 'read', col, doc, s.uid, s.admin)) continue;
+    s.ws.send(JSON.stringify({ type: 'change', col, id, doc: doc || null }));
+  }
+}
+
+// ---------- HTTP ----------
+const json = (res, code, obj) => { res.writeHead(code, { 'content-type': 'application/json', 'access-control-allow-origin': '*' }); res.end(JSON.stringify(obj)); };
+const body = req => new Promise(r => { let d = ''; req.on('data', c => { d += c; if (d.length > 1e6) req.destroy(); }); req.on('end', () => { try { r(d ? JSON.parse(d) : {}); } catch { r(null); } }); });
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css' };
+
+
+// ---------- rate limit (fixed window, per ip) ----------
+const hits = new Map();
+function limited(k, max, win = 60000) {
+  const now = Date.now(), h = hits.get(k);
+  if (!h || now > h.reset) { hits.set(k, { n: 1, reset: now + win }); return false; }
+  return ++h.n > max;
+}
+setInterval(() => { const n = Date.now(); for (const [k, h] of hits) if (n > h.reset) hits.delete(k); }, 60000).unref();
+
+// ---------- file storage: PUT /api/files/<name> (raw body, signed-in) · GET /api/files/<id> (public) ----------
+const MAX_FILE = 5 * 1024 * 1024;
+const SAFE_TYPES = /^(image\/(png|jpeg|gif|webp)|audio\/(mpeg|ogg|wav)|application\/json|text\/plain)$/;
+function files(req, res, p, P, user, admin) {
+  if (req.method === 'GET' && p[2]) {
+    const m = P.files[p[2]]; if (!m) return json(res, 404, { error: 'not found' });
+    res.writeHead(200, { 'content-type': m.type, 'content-length': m.size, 'x-content-type-options': 'nosniff', 'access-control-allow-origin': '*' });
+    return fs.createReadStream(path.join(UPLOADS, P.id, m.id)).pipe(res);
+  }
+  if (req.method === 'PUT' && p[2]) {
+    if (!user && !admin) return json(res, 401, { error: 'sign in required' });
+    const type = (req.headers['content-type'] || '').split(';')[0];
+    if (!SAFE_TYPES.test(type)) return json(res, 415, { error: 'unsupported file type' });
+    const id = crypto.randomUUID(), dir = path.join(UPLOADS, P.id); fs.mkdirSync(dir, { recursive: true });
+    const out = fs.createWriteStream(path.join(dir, id)); let size = 0, bad = false;
+    req.on('data', c => { size += c.length; if (size > MAX_FILE && !bad) { bad = true; out.destroy(); req.destroy(); } out.write(c); });
+    req.on('end', () => out.end(() => {
+      if (bad) { fs.rm(path.join(dir, id), () => {}); return; }
+      P.files[id] = { id, name: decodeURIComponent(p[2]).slice(0, 100), type, size, owner: user?.uid || null, at: Date.now() }; save();
+      json(res, 201, { id, url: `/api/files/${id}`, ...P.files[id] });
+    }));
+    req.on('close', () => { if (bad && !res.headersSent) json(res, 413, { error: 'file too large (5MB max)' }); });
+    return;
+  }
+  if (req.method === 'DELETE' && p[2]) {
+    const m = P.files[p[2]]; if (!m) return json(res, 404, { error: 'not found' });
+    if (!admin && m.owner !== user?.uid) return json(res, 403, { error: 'forbidden' });
+    delete P.files[p[2]]; fs.rm(path.join(UPLOADS, P.id, m.id), () => {}); save(); return json(res, 200, { ok: true });
+  }
+  json(res, 404, { error: 'not found' });
+}
+
+const server = http.createServer(async (req, res) => {
+  const u = new URL(req.url, 'http://x'); const p = u.pathname.split('/').filter(Boolean);
+  if (req.method === 'OPTIONS') { res.writeHead(204, { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' }); return res.end(); }
+  if (p[0] !== 'api') { // static
+    let f = path.join(PUB, u.pathname === '/' ? 'index.html' : u.pathname);
+    if (!f.startsWith(PUB) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); return res.end('Not found'); }
+    res.writeHead(200, { 'content-type': MIME[path.extname(f)] || 'application/octet-stream' }); return fs.createReadStream(f).pipe(res);
+  }
+  const ip = req.socket.remoteAddress, authRoute = p[1] === 'auth' && req.method === 'POST';
+  if (limited(ip + (authRoute ? ':auth' : ''), authRoute ? 20 : 300)) return json(res, 429, { error: 'rate limit exceeded' });
+  const admin = req.headers['x-admin-key'] === db.adminKey;
+  if (p[1] === 'admin' && p[2] === 'projects') { // project management (admin only)
+    if (!admin) return json(res, 401, { error: 'admin key required' });
+    if (req.method === 'POST') { const nb = await body(req); if (!nb?.name) return json(res, 400, { error: 'name required' }); const np = newProject(String(nb.name).slice(0, 40)); save(); return json(res, 201, { id: np.id, name: np.name, apiKey: np.apiKey }); }
+    return json(res, 200, Object.values(db.projects).map(({ id, name, apiKey }) => ({ id, name, apiKey })));
+  }
+  const key = req.headers['x-api-key'] || u.searchParams.get('apiKey');
+  const P = key ? projectByKey(key) : (admin && u.searchParams.get('project') && db.projects[u.searchParams.get('project')]) || db.projects.default;
+  if (!P) return json(res, 401, { error: 'invalid api key' });
+  const tok = (req.headers.authorization || '').replace('Bearer ', '');
+  const user = verify(tok, P); const uid = user?.uid;
+  if (p[1] === 'files') return files(req, res, p, P, user, admin);
+  const b = ['POST', 'PUT', 'PATCH'].includes(req.method) ? await body(req) : {};
+  if (b === null) return json(res, 400, { error: 'invalid json' });
+  try {
+    // --- auth ---
+    if (p[1] === 'auth') {
+      if (p[2] === 'signup' && req.method === 'POST') {
+        const { email, password, name } = b;
+        if (!email || !password || password.length < 6) return json(res, 400, { error: 'email and password(6+) required' });
+        if (Object.values(P.users).some(x => x.email === email.toLowerCase())) return json(res, 409, { error: 'email taken' });
+        const id = crypto.randomUUID(), salt = crypto.randomBytes(16).toString('hex');
+        const nu = { id, email: email.toLowerCase(), name: name || email.split('@')[0], salt, pw: hash(password, salt), created: Date.now() };
+        P.users[id] = nu; save();
+        return json(res, 201, { token: issue(P, nu), user: { id, email: nu.email, name: nu.name } });
+      }
+      if (p[2] === 'login' && req.method === 'POST') {
+        const nu = Object.values(P.users).find(x => x.email === (b.email || '').toLowerCase());
+        if (!nu || hash(b.password || '', nu.salt) !== nu.pw) return json(res, 401, { error: 'invalid credentials' });
+        return json(res, 200, { token: issue(P, nu), user: { id: nu.id, email: nu.email, name: nu.name } });
+      }
+      if (p[2] === 'me') return user ? json(res, 200, { id: uid, name: user.name }) : json(res, 401, { error: 'not signed in' });
+    }
+    // --- database ---
+    if (p[1] === 'db' && p[2]) {
+      const col = p[2], id = p[3], c = P.docs[col] || (P.docs[col] = {});
+      if (!id && req.method === 'GET') {
+        let list = Object.values(c).filter(d => allowed(P, 'read', col, d, uid, admin));
+        for (const [k, v] of u.searchParams) if (!['orderBy', 'desc', 'limit'].includes(k)) list = list.filter(d => String(d[k]) === v);
+        const ob = u.searchParams.get('orderBy'); if (ob) list.sort((a, z) => (a[ob] > z[ob] ? 1 : -1) * (u.searchParams.get('desc') ? -1 : 1));
+        return json(res, 200, list.slice(0, +u.searchParams.get('limit') || 100));
+      }
+      if (!id && req.method === 'POST') {
+        if (!allowed(P, 'write', col, null, uid, admin)) return json(res, 403, { error: 'forbidden' });
+        const nid = crypto.randomUUID(), d = { ...b, _id: nid, _owner: uid || null, _created: Date.now(), _updated: Date.now() };
+        c[nid] = d; save(); emitChange(P, col, nid, d); return json(res, 201, d);
+      }
+      if (id) {
+        const d = c[id];
+        if (req.method === 'GET') return d && allowed(P, 'read', col, d, uid, admin) ? json(res, 200, d) : json(res, d ? 403 : 404, { error: d ? 'forbidden' : 'not found' });
+        if (['PUT', 'PATCH'].includes(req.method)) {
+          if (d && !allowed(P, 'write', col, d, uid, admin)) return json(res, 403, { error: 'forbidden' });
+          if (!d && !allowed(P, 'write', col, null, uid, admin)) return json(res, 403, { error: 'forbidden' });
+          const base = d || { _id: id, _owner: uid || null, _created: Date.now() };
+          const nd = { ...(req.method === 'PATCH' ? d : {}), ...b, _id: id, _owner: base._owner, _created: base._created, _updated: Date.now() };
+          c[id] = nd; save(); emitChange(P, col, id, nd); return json(res, 200, nd);
+        }
+        if (req.method === 'DELETE') {
+          if (!d) return json(res, 404, { error: 'not found' });
+          if (!allowed(P, 'write', col, d, uid, admin)) return json(res, 403, { error: 'forbidden' });
+          delete c[id]; save();
+          for (const s of subs) if (s.P === P && s.col === col && (!s.id || s.id === id) && allowed(s.P, 'read', col, d, s.uid, s.admin)) s.ws.send(JSON.stringify({ type: 'change', col, id, doc: null }));
+          return json(res, 200, { ok: true });
+        }
+      }
+    }
+    // --- leaderboards (best score kept; "order":"asc" for time-based boards) ---
+    if (p[1] === 'boards' && p[2]) {
+      const name = p[2], bd = P.boards[name] || (P.boards[name] = { order: 'desc', entries: {} });
+      if (req.method === 'POST') {
+        if (!user) return json(res, 401, { error: 'sign in required' });
+        if (typeof b.score !== 'number') return json(res, 400, { error: 'score number required' });
+        if (b.order) bd.order = b.order === 'asc' ? 'asc' : 'desc';
+        const cur = bd.entries[uid], better = !cur || (bd.order === 'asc' ? b.score < cur.score : b.score > cur.score);
+        if (better) bd.entries[uid] = { uid, name: user.name, score: b.score, at: Date.now() };
+        save(); return json(res, 200, { best: bd.entries[uid].score, improved: better });
+      }
+      if (req.method === 'GET') {
+        const top = Object.values(bd.entries).sort((a, z) => bd.order === 'asc' ? a.score - z.score : z.score - a.score)
+          .slice(0, +u.searchParams.get('limit') || 10).map((e, i) => ({ rank: i + 1, ...e }));
+        return json(res, 200, top);
+      }
+    }
+    // --- admin console API ---
+    if (p[1] === 'admin') {
+      if (!admin) return json(res, 401, { error: 'admin key required' });
+      if (p[2] === 'overview') return json(res, 200, {
+        users: Object.values(P.users).map(({ id, email, name, created }) => ({ id, email, name, created })),
+        collections: Object.fromEntries(Object.entries(P.docs).map(([k, v]) => [k, Object.keys(v).length])),
+        boards: Object.fromEntries(Object.entries(P.boards).map(([k, v]) => [k, Object.keys(v.entries).length])),
+        rules: Object.fromEntries(Object.keys({ ...P.docs, ...P.rules }).map(k => [k, rule(P, k)])),
+        rooms: [...rooms].filter(([n]) => n.startsWith(P.id + ':')).map(([n, m]) => ({ name: n.slice(P.id.length + 1), players: m.size })) });
+      if (p[2] === 'rules' && req.method === 'PUT') { P.rules[b.col] = { read: b.read, write: b.write }; save(); return json(res, 200, rule(P, b.col)); }
+    }
+    json(res, 404, { error: 'not found' });
+  } catch (e) { console.error(e); json(res, 500, { error: 'server error' }); }
+});
+
+// ---------- WebSocket: subscriptions + rooms ----------
+const wss = new WebSocketServer({ server, path: '/ws' });
+wss.on('connection', (ws, req) => {
+  const u = new URL(req.url, 'http://x');
+  const P = u.searchParams.get('apiKey') ? projectByKey(u.searchParams.get('apiKey')) : db.projects.default;
+  if (!P) return ws.close(4401, 'invalid api key');
+  const user = verify(u.searchParams.get('token'), P);
+  const admin = u.searchParams.get('adminKey') === db.adminKey;
+  const conn = { id: user?.uid || 'guest-' + crypto.randomBytes(4).toString('hex'), name: user?.name || u.searchParams.get('name') || 'guest', state: {}, ws };
+  const mySubs = new Set(); let room = null;
+  const send = o => ws.readyState === 1 && ws.send(JSON.stringify(o));
+  const roster = r => [...rooms.get(r).values()].map(({ id, name, state }) => ({ id, name, state }));
+  const broadcast = (r, o) => rooms.get(r)?.forEach(m => m.ws.send(JSON.stringify(o)));
+  const leave = () => { if (!room) return; const m = rooms.get(room); m.delete(conn.id + ws._k);
+    if (!m.size) rooms.delete(room); else broadcast(room, { type: 'room', room, event: 'leave', who: conn.id, players: roster(room) }); room = null; };
+  ws._k = crypto.randomBytes(2).toString('hex');
+  send({ type: 'hello', id: conn.id });
+  ws.on('message', raw => {
+    let m; try { m = JSON.parse(raw); } catch { return; }
+    if (m.op === 'sub') {
+      const s = { P, ws, col: m.col, id: m.id, uid: user?.uid, admin }; subs.add(s); mySubs.add(s);
+      const c = P.docs[m.col] || {};
+      const docs = (m.id ? [c[m.id]] : Object.values(c)).filter(d => d && allowed(P, 'read', m.col, d, s.uid, admin));
+      send({ type: 'snapshot', col: m.col, id: m.id, docs });
+    } else if (m.op === 'unsub') { for (const s of [...mySubs]) if (s.col === m.col && s.id === m.id) { subs.delete(s); mySubs.delete(s); } }
+    else if (m.op === 'join') {
+      leave(); room = P.id + ':' + String(m.room).slice(0, 40); if (!rooms.has(room)) rooms.set(room, new Map());
+      const r = rooms.get(room); if (r.size >= Math.min(m.max || 16, 64)) { room = null; return send({ type: 'error', error: 'room full' }); }
+      conn.state = m.state || {}; r.set(conn.id + ws._k, conn);
+      broadcast(room, { type: 'room', room, event: 'join', who: conn.id, players: roster(room) });
+    } else if (m.op === 'state' && room) { Object.assign(conn.state, m.data);
+      broadcast(room, { type: 'room', room, event: 'state', who: conn.id, players: roster(room) });
+    } else if (m.op === 'msg' && room) broadcast(room, { type: 'msg', room, from: conn.id, name: conn.name, data: m.data });
+    else if (m.op === 'leave') leave();
+  });
+  ws.on('close', () => { leave(); for (const s of mySubs) subs.delete(s); });
+});
+
+if (require.main === module) server.listen(PORT, () => console.log(`GameBase running on http://localhost:${PORT}\nAdmin key: ${db.adminKey}`));
+module.exports = { server };

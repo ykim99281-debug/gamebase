@@ -1,0 +1,42 @@
+<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GameBase 콘솔</title>
+<style>
+body{margin:0;font:14px system-ui,sans-serif;background:#0f1220;color:#e6e8f0}
+header{padding:14px 20px;background:#171b2f;display:flex;gap:12px;align-items:center}
+header b{font-size:18px;color:#ffb74d}main{padding:20px;max-width:1000px;margin:auto}
+input,select,button{background:#1f2440;color:#e6e8f0;border:1px solid #333a63;border-radius:6px;padding:7px 10px}
+button{cursor:pointer;background:#3949ab}button:hover{background:#4a5bd0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}
+.card{background:#171b2f;border-radius:10px;padding:14px}.card h3{margin:0 0 10px;color:#9fa8da}
+table{width:100%;border-collapse:collapse}td,th{padding:5px 6px;text-align:left;border-bottom:1px solid #2a2f50;font-size:13px}
+pre{background:#0b0e1a;padding:8px;border-radius:6px;overflow:auto;max-height:240px;font-size:12px}
+a{color:#80cbc4}.muted{color:#8a90b0}
+</style></head><body>
+<header><b>🎮 GameBase</b><span class="muted">게임용 미니 Firebase</span><span style="flex:1"></span>
+<input id="key" type="password" placeholder="Admin Key" size="22"><select id="proj" onchange="load()"></select><button onclick="load()">연결</button><button onclick="newProj()">+ 프로젝트</button><a href="/demo.html">데모 게임 →</a></header>
+<main><p id="msg" class="muted">서버 시작 시 터미널에 출력된 Admin Key를 입력하세요.</p><div id="out" class="grid"></div></main>
+<script>
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const pq=()=>'project='+($('#proj').value||'default');
+async function api(p,o={}){const r=await fetch('/api'+p+(p.includes('?')?'&':'?')+pq(),{...o,headers:{'x-admin-key':$('#key').value,'content-type':'application/json'}});const j=await r.json();if(!r.ok)throw new Error(j.error);return j}
+async function load(){
+  try{const ps=await api('/admin/projects');const cur=$('#proj').value||'default';$('#proj').innerHTML=ps.map(p=>`<option value="${esc(p.id)}" ${p.id==cur?'selected':''}>${esc(p.name)}</option>`).join('');const pr=ps.find(p=>p.id==cur);const o=await api('/admin/overview');localStorage.gk=$('#key').value;$('#msg').innerHTML='연결됨 ✔ · 이 프로젝트의 API Key: <code>'+esc(pr.apiKey)+'</code> <span class=muted>(SDK: new GameBase(url, apiKey))</span>';
+  const cols=Object.keys(o.rules),opts=['public','auth','owner','none'].map(x=>`<option>${x}</option>`).join('');
+  $('#out').innerHTML=`
+  <div class="card"><h3>👤 사용자 (${o.users.length})</h3><table>${o.users.map(u=>`<tr><td>${esc(u.name)}</td><td class="muted">${esc(u.email)}</td></tr>`).join('')||'<tr><td class=muted>없음</td></tr>'}</table></div>
+  <div class="card"><h3>🗄 컬렉션</h3><table>${Object.entries(o.collections).map(([k,v])=>`<tr><td><a href="#" onclick="docs('${esc(k)}')">${esc(k)}</a></td><td>${v}개</td></tr>`).join('')||'<tr><td class=muted>없음</td></tr>'}</table></div>
+  <div class="card"><h3>🏆 리더보드</h3><table>${Object.entries(o.boards).map(([k,v])=>`<tr><td><a href="#" onclick="board('${esc(k)}')">${esc(k)}</a></td><td>${v}명</td></tr>`).join('')||'<tr><td class=muted>없음</td></tr>'}</table></div>
+  <div class="card"><h3>🚪 활성 방</h3><table>${o.rooms.map(r=>`<tr><td>${esc(r.name)}</td><td>${r.players}명</td></tr>`).join('')||'<tr><td class=muted>없음</td></tr>'}</table></div>
+  <div class="card"><h3>🔒 보안 규칙</h3><table><tr><th>컬렉션</th><th>읽기</th><th>쓰기</th></tr>${cols.map(c=>`<tr><td>${esc(c)}</td>
+   <td><select onchange="rule('${esc(c)}','read',this.value)">${opts.replace(`<option>${o.rules[c].read}`,`<option selected>${o.rules[c].read}`)}</select></td>
+   <td><select onchange="rule('${esc(c)}','write',this.value)">${opts.replace(`<option>${o.rules[c].write}`,`<option selected>${o.rules[c].write}`)}</select></td></tr>`).join('')}</table>
+   <p class="muted">public=누구나 · auth=로그인 · owner=작성자만 · none=차단</p></div>
+  <div class="card" style="grid-column:1/-1"><h3 id="dt">데이터 보기</h3><pre id="dv">컬렉션이나 리더보드를 클릭하세요</pre></div>`;
+  window.__o=o}catch(e){$('#msg').textContent='오류: '+e.message}}
+async function docs(c){$('#dt').textContent='🗄 '+c;$('#dv').textContent=JSON.stringify(await (await fetch('/api/db/'+c+'?'+pq(),{headers:{'x-admin-key':$('#key').value}})).json(),null,1)}
+async function board(b){$('#dt').textContent='🏆 '+b;$('#dv').textContent=JSON.stringify(await (await fetch('/api/boards/'+b+'?'+pq()+'&admin=1',{headers:{'x-admin-key':$('#key').value}})).json(),null,1)}
+async function newProj(){const name=prompt('프로젝트 이름');if(!name)return;const p=await api('/admin/projects',{method:'POST',body:JSON.stringify({name})});$('#proj').innerHTML+=`<option value="${p.id}">${esc(p.name)}</option>`;$('#proj').value=p.id;load()}
+async function rule(col,k,v){const cur=__o.rules[col];cur[k]=v;await api('/admin/rules',{method:'PUT',body:JSON.stringify({col,...cur})})}
+if(localStorage.gk){$('#key').value=localStorage.gk;load()}
+</script></body></html>
