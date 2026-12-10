@@ -13,3 +13,12 @@ SDK 예시:
 - **Render:** New → Blueprint → 이 저장소 선택 (`render.yaml` = 무료 체험, 재시작 시 데이터 초기화 / 영구 저장은 `render-paid.yaml`을 `render.yaml`로 교체)
 - **Fly.io:** `fly.toml` 상단 주석의 명령 순서대로
 - 데이터(`/data`)는 반드시 영구 볼륨에 두세요. 인스턴스는 **1개만** 실행해야 합니다(JSON 파일 저장 + 메모리 내 실시간 상태). HTTPS는 플랫폼이 제공합니다.
+
+## 데이터 영구 저장 (Postgres)
+기본은 JSON 파일이라 무료 서버가 재시작되면 데이터가 사라져요. `DATABASE_URL` 환경변수에 Postgres 주소를 넣으면 계정·데이터·랭킹이 DB에 저장돼서 **재시작·재배포에도 남아요**(서버가 켜질 때 자동으로 테이블을 만듭니다).
+- 무료 Postgres: Neon(neon.tech), Supabase 등에서 프로젝트를 만들고 연결 주소(`postgres://...`)를 복사
+- Render → gamebase 서비스 → Environment → `DATABASE_URL` 추가 → 저장하면 자동 재배포
+- 주의: 업로드한 파일(`/api/files`)은 아직 디스크 저장이라 재시작 시 사라져요.
+
+## 데모 페이지
+- `/demo.html` 클릭 레이스(실시간 방 + 랭킹) · `/quiz.html` 퀴즈 만들기(만들고 올리면 모두 실시간으로 보고 플레이)

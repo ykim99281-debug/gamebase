@@ -6,24 +6,48 @@ const PORT = process.env.PORT || 3000;
 const DATA_FILE = process.env.DATA_FILE || path.join(__dirname, 'data.json');
 const PUB = path.join(__dirname, 'public');
 
-// ---------- storage (JSON file, debounced) ----------
+// ---------- storage: Postgres when DATABASE_URL is set (survives restarts/deploys), else a JSON file ----------
 let db = { secret: crypto.randomBytes(32).toString('hex'), adminKey: crypto.randomBytes(12).toString('hex'), projects: {} };
-if (fs.existsSync(DATA_FILE)) db = { ...db, ...JSON.parse(fs.readFileSync(DATA_FILE, 'utf8')) };
 const UPLOADS = process.env.UPLOAD_DIR || path.join(__dirname, 'uploads');
+const DBURL = process.env.DATABASE_URL;
+const pool = DBURL ? new (require('pg').Pool)({ connectionString: DBURL, max: 3,
+  ssl: /sslmode=disable|localhost|127\.0\.0\.1/.test(DBURL) ? false : { rejectUnauthorized: false } }) : null;
 function newProject(name, id) {
   id = id || crypto.randomBytes(4).toString('hex');
   return db.projects[id] = { id, name, apiKey: 'gb_' + crypto.randomBytes(12).toString('hex'), users: {}, docs: {}, boards: {}, rules: {}, files: {} };
 }
-if (db.users) { // migrate single-project data (v1)
-  const d = newProject('default', 'default'); Object.assign(d, { users: db.users, docs: db.docs, boards: db.boards, rules: db.rules, files: {} });
-  delete db.users; delete db.docs; delete db.boards; delete db.rules;
-}
-if (!db.projects.default) newProject('default', 'default');
 const projectByKey = k => Object.values(db.projects).find(p => p.apiKey === k);
-if (process.env.ADMIN_KEY) db.adminKey = process.env.ADMIN_KEY;
-let t = null;
-const save = () => { clearTimeout(t); t = setTimeout(() => fs.writeFile(DATA_FILE, JSON.stringify(db), () => {}), 200); };
-save();
+// In file mode this runs synchronously (no await is reached), so `db` is ready immediately.
+async function loadState() {
+  if (pool) {
+    await pool.query('create table if not exists gamebase_state (id int, data jsonb)');
+    await pool.query('create unique index if not exists gamebase_state_id on gamebase_state (id)');
+    const r = await pool.query('select data from gamebase_state where id = 1');
+    if (r.rows[0]) db = { ...db, ...r.rows[0].data };
+  } else if (fs.existsSync(DATA_FILE)) db = { ...db, ...JSON.parse(fs.readFileSync(DATA_FILE, 'utf8')) };
+  if (db.users) { // migrate single-project data (v1)
+    const d = newProject('default', 'default'); Object.assign(d, { users: db.users, docs: db.docs, boards: db.boards, rules: db.rules, files: {} });
+    delete db.users; delete db.docs; delete db.boards; delete db.rules;
+  }
+  if (!db.projects.default) newProject('default', 'default');
+  if (process.env.ADMIN_KEY) db.adminKey = process.env.ADMIN_KEY;
+  save();
+}
+let t = null, saving = false, dirty = false;
+async function flush() { // serialized so two saves never overlap
+  if (saving) { dirty = true; return; }
+  saving = true;
+  try { await pool.query('insert into gamebase_state (id, data) values (1, $1) on conflict (id) do update set data = excluded.data', [JSON.stringify(db)]); }
+  catch (e) { console.error('save failed:', e.message); }
+  finally { saving = false; if (dirty) { dirty = false; flush(); } }
+}
+const save = () => { clearTimeout(t); t = setTimeout(pool ? flush : () => fs.writeFile(DATA_FILE, JSON.stringify(db), () => {}), 200); };
+const ready = loadState();
+process.on('SIGTERM', async () => { // platforms stop the app on every deploy: save the last writes first
+  clearTimeout(t);
+  try { pool ? await flush() : fs.writeFileSync(DATA_FILE, JSON.stringify(db)); } catch {}
+  process.exit(0);
+});
 
 // ---------- auth ----------
 const b64 = b => Buffer.from(b).toString('base64url');
@@ -257,5 +281,11 @@ wss.on('connection', (ws, req) => {
   ws.on('close', () => { leave(); for (const s of mySubs) subs.delete(s); });
 });
 
-if (require.main === module) server.listen(PORT, '0.0.0.0', () => console.log(`GameBase running on http://localhost:${PORT}\nAdmin key: ${process.env.ADMIN_KEY ? '(from ADMIN_KEY env)' : db.adminKey}`));
-module.exports = { server };
+if (require.main === module) {
+  ready.then(() => server.listen(PORT, '0.0.0.0', () => {
+    console.log(`GameBase running on http://localhost:${PORT}`);
+    console.log('Admin key: ' + (process.env.ADMIN_KEY ? '(from ADMIN_KEY env)' : db.adminKey));
+    console.log('Storage: ' + (pool ? 'Postgres (persistent)' : 'JSON file ' + DATA_FILE));
+  })).catch(e => { console.error('startup failed:', e.message); process.exit(1); });
+}
+module.exports = { server, ready };

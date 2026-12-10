@@ -4,13 +4,17 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "node test.js",
+    "test": "node test.js && node test-pg.js",
     "start": "node server.js"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "dependencies": {
+    "pg": "^8.23.1",
     "ws": "^8.23.2"
+  },
+  "devDependencies": {
+    "pg-mem": "^3.0.14"
   }
 }

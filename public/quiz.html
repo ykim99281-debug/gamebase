@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>퀴즈 만들기 · GameBase 데모</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#10142a;color:#eef;font:16px/1.4 system-ui,"Noto Sans KR",sans-serif}
+main{max-width:560px;margin:0 auto;padding:16px 14px 60px}
+h1{font-size:22px;margin:6px 0}h2{font-size:16px;color:#9fa8da;margin:0 0 8px}
+.card{background:#171b2f;border:1px solid #2a2f50;border-radius:14px;padding:14px;margin:12px 0}
+input,button,textarea{font:inherit;color:#fff;background:#1d2350;border:1px solid #3a4280;border-radius:10px;padding:10px 12px;width:100%;margin:4px 0}
+button{background:#3f51b5;border:0;font-weight:600;cursor:pointer}button.sec{background:#2a2f58}button.red{background:#c62828}
+button:active{filter:brightness(1.2)}
+.row{display:flex;gap:8px}.row>*{flex:1}
+.mut{color:#8a90b0;font-size:13px}
+.q{display:block;text-align:left;background:#1d2350;border:1px solid #3a4280}
+.q.ok{background:#2e7d32}.q.no{background:#c62828}
+.item{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px;background:#1d2244;border-radius:10px;margin-top:6px}
+.item b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bar{height:8px;background:#252a4d;border-radius:5px;overflow:hidden}.bar i{display:block;height:100%;width:100%;background:#ffb74d;transition:width .2s linear}
+.sc{color:#ffb74d;font-variant-numeric:tabular-nums}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<h1>🧩 퀴즈 만들기 <span class="mut">GameBase 데모</span></h1>
+<div class="mut">직접 퀴즈를 만들면 다른 사람들이 바로 플레이할 수 있어요.</div>
+
+<!-- 로그인 -->
+<div class="card" id="auth">
+  <h2>로그인</h2>
+  <input id="em" type="email" placeholder="이메일 (연습용 가짜도 OK: test1@a.com)">
+  <input id="pw" type="password" placeholder="비밀번호 (6자 이상)">
+  <input id="nm" placeholder="닉네임 (가입할 때만)">
+  <div class="row"><button id="bsign">가입</button><button class="sec" id="blog">로그인</button></div>
+  <div class="mut" id="err"></div>
+</div>
+
+<!-- 홈 -->
+<div id="home" hidden>
+  <div class="card"><div class="row"><button id="bnew">＋ 새 퀴즈 만들기</button><button class="sec" id="bout">로그아웃</button></div><div class="mut" id="who"></div></div>
+  <div class="card"><h2>퀴즈 목록 (실시간)</h2><div id="list"></div></div>
+</div>
+
+<!-- 만들기 -->
+<div id="make" hidden>
+  <div class="card">
+    <h2>새 퀴즈</h2>
+    <input id="mt" placeholder="퀴즈 제목" maxlength="40">
+    <div id="qs"></div>
+    <div class="row"><button class="sec" id="badd">＋ 문제 추가</button><button id="bsave">올리기</button></div>
+    <button class="sec" id="bcancel">취소</button>
+    <div class="mut" id="merr"></div>
+  </div>
+</div>
+
+<!-- 플레이 -->
+<div id="play" hidden>
+  <div class="card">
+    <div class="row" style="align-items:center"><b id="pt"></b><span class="sc" style="text-align:right" id="ps"></span></div>
+    <div class="bar" style="margin:8px 0"><i id="pbar"></i></div>
+    <div id="pq" style="font-size:18px;margin:10px 0"></div>
+    <div id="po"></div>
+  </div>
+  <div class="card" id="result" hidden>
+    <h2>결과</h2><div id="rtxt"></div>
+    <h2 style="margin-top:12px">🏆 랭킹</h2><div id="rank"></div>
+    <button id="bback" style="margin-top:10px">목록으로</button>
+  </div>
+</div>
+</main>
+
+<script src="gamebase.js"></script>
+<script>
+const gb = new GameBase();
+const $ = id => document.getElementById(id);
+const h = (tag, props = {}, ...kids) => { const e = document.createElement(tag); Object.assign(e, props); kids.flat().forEach(k => e.append(k)); return e; };
+let me = null, quizzes = [], cur = null, qi = 0, score = 0, timer = null, locked = false;
+const show = id => { for (const v of ['auth','home','make','play']) $(v).hidden = v !== id; };
+
+// ---------- 로그인 ----------
+async function enter(u) { me = u; $('who').textContent = '👤 ' + u.name; show('home');
+  await gb.connect(u.name);
+  gb.collection('quizzes').subscribe(docs => { quizzes = docs.sort((a, b) => b._created - a._created); renderList(); }); }
+async function auth(kind) { $('err').textContent = '';
+  try { const u = kind === 'signup' ? await gb.signup($('em').value, $('pw').value, $('nm').value) : await gb.login($('em').value, $('pw').value); enter(u); }
+  catch (e) { $('err').textContent = '❌ ' + e.message; } }
+$('bsign').onclick = () => auth('signup'); $('blog').onclick = () => auth('login');
+$('bout').onclick = () => { gb.logout(); location.reload(); };
+if (gb.token) gb.me().then(u => enter({ id: u.id, name: u.name })).catch(() => gb.logout());
+
+// ---------- 목록 ----------
+function renderList() {
+  const box = $('list'); box.textContent = '';
+  if (!quizzes.length) return box.append(h('div', { className: 'mut', textContent: '아직 퀴즈가 없어요. 첫 퀴즈를 만들어 보세요!' }));
+  for (const q of quizzes) {
+    const mine = q._owner === me.id;
+    box.append(h('div', { className: 'item' },
+      h('div', { style: 'min-width:0;flex:1' }, h('b', { textContent: q.title, style: 'display:block' }), h('span', { className: 'mut', textContent: `${q.by || '익명'} · ${q.questions.length}문제` })),
+      h('button', { textContent: '플레이', style: 'width:auto', onclick: () => start(q) }),
+      mine ? h('button', { className: 'red', textContent: '삭제', style: 'width:auto', onclick: async () => { if (confirm('삭제할까요?')) await gb.collection('quizzes').remove(q._id); } }) : ''));
+  }
+}
+
+// ---------- 만들기 ----------
+function addQ() {
+  const box = h('div', { className: 'card', style: 'background:#1b2040' },
+    h('input', { placeholder: '문제', className: 'qq', maxlength: 100 }),
+    ...[0, 1, 2, 3].map(i => h('div', { className: 'row' }, h('input', { placeholder: `보기 ${i + 1}`, className: 'qo', maxlength: 60 }), h('label', { style: 'flex:0 0 70px;display:flex;align-items:center;gap:4px;font-size:13px' }, h('input', { type: 'radio', name: 'a' + ($('qs').children.length), value: i, style: 'width:auto', checked: i === 0 }), '정답'))));
+  $('qs').append(box);
+}
+$('bnew').onclick = () => { $('mt').value = ''; $('qs').textContent = ''; $('merr').textContent = ''; addQ(); show('make'); };
+$('badd').onclick = () => { if ($('qs').children.length < 10) addQ(); };
+$('bcancel').onclick = () => show('home');
+$('bsave').onclick = async () => {
+  const title = $('mt').value.trim(); const questions = [];
+  for (const box of $('qs').children) {
+    const q = box.querySelector('.qq').value.trim(), opts = [...box.querySelectorAll('.qo')].map(i => i.value.trim());
+    const ans = +box.querySelector('input[type=radio]:checked').value;
+    if (!q || opts.some(o => !o)) return $('merr').textContent = '모든 문제와 보기 4개를 채워 주세요.';
+    questions.push({ q, options: opts, answer: ans });
+  }
+  if (!title) return $('merr').textContent = '제목을 입력해 주세요.';
+  try { await gb.collection('quizzes').add({ title, questions, by: me.name }); show('home'); }
+  catch (e) { $('merr').textContent = '❌ ' + e.message; }
+};
+
+// ---------- 플레이 ----------
+function start(q) { cur = q; qi = 0; score = 0; $('result').hidden = true; $('pt').textContent = q.title; show('play'); ask(); }
+function ask() {
+  const q = cur.questions[qi]; locked = false; clearInterval(timer);
+  $('ps').textContent = `점수 ${score} · ${qi + 1}/${cur.questions.length}`; $('pq').textContent = q.q; $('po').textContent = '';
+  const t0 = Date.now(), LIMIT = 15000; const bar = $('pbar'); bar.style.width = '100%';
+  q.options.forEach((o, i) => $('po').append(h('button', { className: 'q', textContent: o, onclick: e => pick(i, e.target, t0, LIMIT) })));
+  timer = setInterval(() => { const left = Math.max(0, 1 - (Date.now() - t0) / LIMIT); bar.style.width = left * 100 + '%'; if (!left) pick(-1, null, t0, LIMIT); }, 100);
+}
+function pick(i, btn, t0, LIMIT) {
+  if (locked) return; locked = true; clearInterval(timer);
+  const q = cur.questions[qi], ok = i === q.answer, btns = [...$('po').children];
+  if (ok) score += 100 + Math.round(Math.max(0, 1 - (Date.now() - t0) / LIMIT) * 100);
+  btns[q.answer].classList.add('ok'); if (btn && !ok) btn.classList.add('no');
+  $('ps').textContent = `점수 ${score} · ${qi + 1}/${cur.questions.length}`;
+  setTimeout(() => { qi++; qi < cur.questions.length ? ask() : finish(); }, 900);
+}
+async function finish() {
+  $('po').textContent = ''; $('pq').textContent = '끝!'; $('pbar').style.width = '0';
+  $('result').hidden = false; $('rtxt').textContent = `내 점수: ${score}점 (최대 ${cur.questions.length * 200}점)`;
+  try { const r = await gb.submitScore('quiz-' + cur._id, score); $('rtxt').textContent += r.improved ? ' 🎉 신기록!' : ` (내 최고 ${r.best}점)`; } catch (e) {}
+  try { const top = await gb.topScores('quiz-' + cur._id, 5); $('rank').textContent = '';
+    top.forEach(e => $('rank').append(h('div', { className: 'item' }, h('span', { textContent: `${e.rank}. ${e.name}` }), h('span', { className: 'sc', textContent: e.score + '점' })))); } catch (e) {}
+}
+$('bback').onclick = () => show('home');
+</script>
+</body>
+</html>
