@@ -22,3 +22,9 @@ SDK 예시:
 
 ## 데모 페이지
 - `/demo.html` 클릭 레이스(실시간 방 + 랭킹) · `/quiz.html` 퀴즈 만들기(만들고 올리면 모두 실시간으로 보고 플레이)
+
+## 내 게임 올리기 (호스팅)
+콘솔 맨 위 **🕹 내 게임 올리기**에서 게임 파일(.html·이미지·소리 등, 합쳐서 4MB 이하)을 고르면 `https://서버주소/g/<게임주소>/` 링크가 만들어져요.
+- 게임 안에서는 `gb`가 자동으로 생겨요: `gb.signup/login`, `gb.collection('x').add/subscribe`, `gb.submitScore/topScores`, `gb.joinRoom/setState`
+- 게임은 격리(sandbox)돼서 콘솔의 관리자 키를 읽을 수 없어요. localStorage는 새로고침하면 사라지는 임시 저장소로 대체돼요(점수 저장은 `gb.submitScore`나 DB를 쓰세요).
+- 예시: `examples/tap-game.html` (로그인·랭킹·실시간 접속자)

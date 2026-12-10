@@ -57,5 +57,23 @@ server.listen(0, async () => {
   // rate limit on auth endpoints
   let hit429 = false; for (let i = 0; i < 25; i++) if ((await f('POST', '/auth/login', { email: 'z@x.com', password: 'x' }))[0] === 429) hit429 = true;
   assert.ok(hit429, 'auth rate limit');
+  // game hosting
+  const html = '<html><head><title>g</title></head><body>hello game<script>window.x=1</script></body></html>';
+  const upGame = (b, h = adm) => f('POST', '/admin/games', b, h);
+  const png = Buffer.from('PNG').toString('base64');
+  assert.equal((await upGame({ slug: 'mygame', files: [{ path: 'index.html', data: Buffer.from(html).toString('base64') }] }, {}))[0], 401, 'upload needs admin key');
+  assert.equal((await upGame({ slug: 'Bad Name!', files: [] }))[0], 400, 'bad slug');
+  assert.equal((await upGame({ slug: 'mygame', files: [{ path: '../evil.html', data: png }] }))[0], 400, 'path traversal blocked');
+  assert.equal((await upGame({ slug: 'mygame', files: [{ path: 'run.exe', data: png }] }))[0], 400, 'exe blocked');
+  assert.equal((await upGame({ slug: 'mygame', files: [{ path: 'a.png', data: png }] }))[0], 400, 'needs index.html');
+  const [us, ur] = await upGame({ slug: 'mygame', name: 'My Game', files: [{ path: 'game.html', data: Buffer.from(html).toString('base64') }, { path: 'img/a.png', data: png }] });
+  assert.equal(us, 201); assert.equal(ur.url, '/g/mygame/');
+  const gr = await fetch(base + '/g/mygame/'); const gt = await gr.text();
+  assert.ok(gt.includes('hello game') && gt.includes('window.gb=new GameBase('), 'html served with SDK injected');
+  assert.ok(gr.headers.get('content-security-policy').includes('sandbox'), 'sandboxed');
+  assert.equal(await (await fetch(base + '/g/mygame/img/a.png')).text(), 'PNG');
+  assert.equal((await fetch(base + '/g/nope/')).status, 404);
+  assert.equal((await f('GET', '/admin/games', null, adm))[1][0].slug, 'mygame');
+  assert.equal((await f('DELETE', '/admin/games/mygame', null, adm))[0], 200); assert.equal((await fetch(base + '/g/mygame/')).status, 404);
   console.log('ALL TESTS PASSED'); process.exit(0);
 });

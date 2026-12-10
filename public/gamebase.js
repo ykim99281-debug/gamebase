@@ -1,6 +1,7 @@
 // GameBase client SDK  — usage: const gb = new GameBase('http://localhost:3000')
 class GameBase {
-  constructor(url = location.origin, apiKey = '') { this.url = url.replace(/\/$/, ''); this.apiKey = apiKey; this.token = localStorage.getItem('gb_token'); this.handlers = {}; }
+  static _ls(op, k, v) { try { return op === 'get' ? localStorage.getItem(k) : op === 'set' ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch (e) { return null; } }
+  constructor(url = location.origin, apiKey = '') { this.url = url.replace(/\/$/, ''); this.apiKey = apiKey; this.token = GameBase._ls('get', 'gb_token'); this.handlers = {}; }
   async _f(method, path, body) {
     const r = await fetch(this.url + '/api' + path, { method, headers: { 'content-type': 'application/json', ...(this.apiKey ? { 'x-api-key': this.apiKey } : {}), ...(this.token ? { authorization: 'Bearer ' + this.token } : {}) }, body: body ? JSON.stringify(body) : undefined });
     const j = await r.json(); if (!r.ok) throw new Error(j.error || r.status); return j;
@@ -8,8 +9,8 @@ class GameBase {
   // auth
   async signup(email, password, name) { return this._auth(await this._f('POST', '/auth/signup', { email, password, name })); }
   async login(email, password) { return this._auth(await this._f('POST', '/auth/login', { email, password })); }
-  _auth(r) { this.token = r.token; localStorage.setItem('gb_token', r.token); this.user = r.user; return r.user; }
-  logout() { this.token = null; localStorage.removeItem('gb_token'); }
+  _auth(r) { this.token = r.token; GameBase._ls('set', 'gb_token', r.token); this.user = r.user; return r.user; }
+  logout() { this.token = null; GameBase._ls('del', 'gb_token'); }
   me() { return this._f('GET', '/auth/me'); }
   // database
   collection(name) { const f = this._f.bind(this), q = o => o ? '?' + new URLSearchParams(o) : '';
