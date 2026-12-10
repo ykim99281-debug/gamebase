@@ -1,14 +1,15 @@
-# Render Blueprint: New > Blueprint > select this repo. Persistent disk requires a paid plan.
+# Render Blueprint (FREE trial): New > Blueprint > select this repo.
+# Free plan: sleeps when idle, and data is wiped on restart. For persistent data use render-paid.yaml.
 services:
   - type: web
     name: gamebase
     runtime: docker
-    plan: starter
+    plan: free
     healthCheckPath: /healthz
     envVars:
       - key: ADMIN_KEY
         generateValue: true
-    disk:
-      name: gamebase-data
-      mountPath: /data
-      sizeGB: 1
+      - key: DATA_FILE
+        value: /tmp/data.json
+      - key: UPLOAD_DIR
+        value: /tmp/uploads
