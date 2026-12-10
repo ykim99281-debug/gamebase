@@ -119,7 +119,7 @@ const server = http.createServer(async (req, res) => {
     res.writeHead(200, { 'content-type': MIME[path.extname(f)] || 'application/octet-stream' }); return fs.createReadStream(f).pipe(res);
   }
   const ip = (process.env.TRUST_PROXY && req.headers['x-forwarded-for']?.split(',').pop().trim()) || req.socket.remoteAddress, authRoute = p[1] === 'auth' && req.method === 'POST';
-  if (limited(ip + (authRoute ? ':auth' : ''), authRoute ? +process.env.AUTH_RATE_LIMIT || 20 : +process.env.RATE_LIMIT || 300)) return json(res, 429, { error: 'rate limit exceeded' });
+  if (limited(ip + (authRoute ? ':auth' : ''), authRoute ? +process.env.AUTH_RATE_LIMIT || 120 : +process.env.RATE_LIMIT || 300)) return json(res, 429, { error: 'rate limit exceeded' });
   const admin = req.headers['x-admin-key'] === db.adminKey;
   if (p[1] === 'admin' && p[2] === 'projects') { // project management (admin only)
     if (!admin) return json(res, 401, { error: 'admin key required' });
@@ -147,6 +147,7 @@ const server = http.createServer(async (req, res) => {
         return json(res, 201, { token: issue(P, nu), user: { id, email: nu.email, name: nu.name } });
       }
       if (p[2] === 'login' && req.method === 'POST') {
+        if (limited('login:' + P.id + ':' + String(b.email || '').toLowerCase(), 8)) return json(res, 429, { error: 'too many attempts, try again in a minute' }); // per-account, so shared Wi-Fi isn't blocked
         const nu = Object.values(P.users).find(x => x.email === (b.email || '').toLowerCase());
         if (!nu || (await hash(b.password || '', nu.salt)) !== nu.pw) return json(res, 401, { error: 'invalid credentials' });
         return json(res, 200, { token: issue(P, nu), user: { id: nu.id, email: nu.email, name: nu.name } });
