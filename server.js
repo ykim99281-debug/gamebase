@@ -147,8 +147,8 @@ function serveGame(req, res, u, p) { // GET /g/<slug>/<path>
   const f = g.files[rel];
   if (!f) { res.writeHead(404, { 'content-type': 'text/plain' }); return res.end('Not found'); }
   const headers = { 'content-type': f.type, 'x-content-type-options': 'nosniff', 'access-control-allow-origin': '*', 'cache-control': 'no-cache',
-    // Isolated: the game runs in an opaque origin, so it can't read the console's saved admin key or other sites' data.
-    'content-security-policy': 'sandbox allow-scripts allow-forms allow-popups allow-pointer-lock allow-modals' };
+    // Untrusted games run in an opaque origin (can't read the console's saved admin key). Trusted (own) games get real storage.
+    ...(g.trusted ? {} : { 'content-security-policy': 'sandbox allow-scripts allow-forms allow-popups allow-pointer-lock allow-modals' }) };
   let data = Buffer.from(f.data, 'base64');
   if (f.type.startsWith('text/html')) {
     const origin = `${(req.headers['x-forwarded-proto'] || 'http').split(',')[0]}://${req.headers.host}`;
@@ -162,7 +162,7 @@ function serveGame(req, res, u, p) { // GET /g/<slug>/<path>
 }
 async function adminGames(req, res, p, P) { // admin only: list / upload / delete
   const slug = p[3];
-  if (req.method === 'GET') return json(res, 200, Object.values(P.games || {}).map(g => ({ slug: g.slug, name: g.name, files: Object.keys(g.files).length, size: Object.values(g.files).reduce((n, f) => n + Buffer.byteLength(f.data, 'base64'), 0), created: g.created })));
+  if (req.method === 'GET') return json(res, 200, Object.values(P.games || {}).map(g => ({ slug: g.slug, name: g.name, files: Object.keys(g.files).length, trusted: !!g.trusted, size: Object.values(g.files).reduce((n, f) => n + Buffer.byteLength(f.data, 'base64'), 0), created: g.created })));
   if (req.method === 'DELETE' && slug) { if (!P.games?.[slug]) return json(res, 404, { error: 'not found' }); delete P.games[slug]; save(); return json(res, 200, { ok: true }); }
   if (req.method === 'POST') {
     const b = await body(req, 18e6); if (!b || !Array.isArray(b.files)) return json(res, 400, { error: 'files required' });
@@ -180,7 +180,7 @@ async function adminGames(req, res, p, P) { // admin only: list / upload / delet
     }
     if (!files['index.html']) { const h = Object.keys(files).filter(k => k.endsWith('.html')); if (h.length === 1) { files['index.html'] = files[h[0]]; delete files[h[0]]; } }
     if (!files['index.html']) return json(res, 400, { error: 'index.html(시작 파일)이 필요해요' });
-    (P.games = P.games || {})[name] = { slug: name, name: String(b.name || name).slice(0, 40), created: P.games[name]?.created || Date.now(), files };
+    (P.games = P.games || {})[name] = { slug: name, name: String(b.name || name).slice(0, 40), created: P.games[name]?.created || Date.now(), trusted: b.trusted === true, files };
     save(); return json(res, 201, { slug: name, url: `/g/${name}/`, files: Object.keys(files).length });
   }
   json(res, 404, { error: 'not found' });

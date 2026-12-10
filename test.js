@@ -75,5 +75,8 @@ server.listen(0, async () => {
   assert.equal((await fetch(base + '/g/nope/')).status, 404);
   assert.equal((await f('GET', '/admin/games', null, adm))[1][0].slug, 'mygame');
   assert.equal((await f('DELETE', '/admin/games/mygame', null, adm))[0], 200); assert.equal((await fetch(base + '/g/mygame/')).status, 404);
+  await upGame({ slug: 'own', trusted: true, files: [{ path: 'index.html', data: Buffer.from(html).toString('base64') }] });
+  assert.equal((await fetch(base + '/g/own/')).headers.get('content-security-policy'), null, 'trusted game has no sandbox');
+  await f('DELETE', '/admin/games/own', null, adm);
   console.log('ALL TESTS PASSED'); process.exit(0);
 });

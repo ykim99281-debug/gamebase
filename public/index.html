@@ -23,7 +23,7 @@ a{color:#80cbc4}.muted{color:#8a90b0}
 <input id="gslug" placeholder="게임 주소 (영어 소문자·숫자·-, 예: my-game)" style="width:100%;margin:4px 0">
 <input id="gname" placeholder="게임 이름" style="width:100%;margin:4px 0">
 <input id="gfiles" type="file" multiple accept=".html,.js,.css,.json,.png,.jpg,.jpeg,.gif,.webp,.svg,.mp3,.ogg,.wav,.woff2,.txt" style="width:100%;margin:4px 0">
-<button onclick="upGame()" style="width:100%;margin:4px 0">올리기</button><div id="gmsg" class="muted"></div><div id="glist"></div></div>
+<label class="muted" style="display:block;margin:6px 0"><input type="checkbox" id="gtrust" checked style="width:auto"> 내가 직접 만든 게임이에요 (로그인·저장이 유지돼요)</label><button onclick="upGame()" style="width:100%;margin:4px 0">올리기</button><div id="gmsg" class="muted"></div><div id="glist"></div></div>
 <div id="out" class="grid"></div>
 </main>
 <script>
@@ -52,7 +52,7 @@ async function upGame(){
   $('#gmsg').textContent='올리는 중…';
   try{const files=await Promise.all(fs.map(async f=>({path:f.name,data:await b64(f)})));
     const slug=$('#gslug').value.trim()||fs[0].name.replace(/\.[^.]+$/,'').toLowerCase().replace(/[^a-z0-9-]/g,'-');
-    const r=await api('/admin/games',{method:'POST',body:JSON.stringify({slug,name:$('#gname').value.trim()||slug,files})});
+    const r=await api('/admin/games',{method:'POST',body:JSON.stringify({slug,name:$('#gname').value.trim()||slug,trusted:$('#gtrust').checked,files})});
     const url=location.origin+r.url;$('#gmsg').innerHTML='✅ 올라갔어요! <a href="'+esc(url)+'" target="_blank">'+esc(url)+'</a>';loadGames()}
   catch(e){$('#gmsg').textContent='❌ '+e.message}}
 async function loadGames(){
