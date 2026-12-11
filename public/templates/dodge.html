@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>피하기 게임</title>
+<style>
+body{margin:0;background:#0d1226;color:#fff;font:16px system-ui,sans-serif;text-align:center;touch-action:none}
+canvas{background:#161c3a;border-radius:12px;margin-top:8px;max-width:96vw}
+button{font:inherit;color:#fff;border:0;border-radius:12px;background:#3f51b5;padding:10px 20px;margin:6px}
+</style></head><body>
+<div>살아남은 시간 <b id="sc">0</b>초 · 최고 <b id="best">0</b>초</div>
+<canvas id="c" width="320" height="440"></canvas><br>
+<button id="go">시작</button><div id="msg"></div><div id="rank"></div>
+<script>
+// 손가락(마우스)을 좌우로 움직여서 떨어지는 빨간 블록을 피해요!
+const c = document.getElementById('c'), g = c.getContext('2d');
+let px = 160, blocks = [], t0 = 0, run = false, best = 0, spawn = 0;
+const $ = id => document.getElementById(id);
+function pos(e){ const r = c.getBoundingClientRect(); px = Math.max(15, Math.min(305, (e.clientX - r.left) * 320 / r.width)); }
+c.addEventListener('pointermove', pos); c.addEventListener('pointerdown', pos);
+function loop(){
+  if(!run) return;
+  const sec = (Date.now() - t0) / 1000; $('sc').textContent = sec.toFixed(1);
+  spawn--; if(spawn <= 0){ blocks.push({x: Math.random()*290, y: -20, s: 2 + sec/8}); spawn = Math.max(8, 30 - sec); }
+  g.clearRect(0,0,320,440);
+  g.fillStyle = '#4fc3f7'; g.fillRect(px-15, 410, 30, 20);              // 나
+  g.fillStyle = '#ef5350';
+  for(const b of blocks){ b.y += b.s; g.fillRect(b.x, b.y, 30, 20);
+    if(b.y > 390 && b.y < 430 && b.x < px+15 && b.x+30 > px-15){ return over(sec); } }
+  blocks = blocks.filter(b => b.y < 450);
+  requestAnimationFrame(loop);
+}
+async function over(sec){
+  run = false; $('msg').textContent = '💥 부딪혔어요! ' + sec.toFixed(1) + '초';
+  if(sec > best){ best = sec; $('best').textContent = best.toFixed(1); }
+  if(window.gb){ try{ // 랭킹에 점수 올리기 (손님 계정을 자동으로 만들어요)
+    if(!gb.token){ const id = Math.random().toString(36).slice(2,8); await gb.signup('g'+id+'@guest.local','guest-'+id,'손님'+id.slice(0,3)); }
+    await gb.submitScore('dodge', Math.round(sec*10)/10);
+    const top = await gb.topScores('dodge', 5);
+    $('rank').innerHTML = '<h3>🏆 랭킹</h3>' + top.map(e => e.rank+'. '+e.name+' '+e.score+'초').join('<br>');
+  }catch(e){ console.log(e); } }
+}
+$('go').onclick = () => { blocks = []; t0 = Date.now(); run = true; spawn = 0; $('msg').textContent = ''; loop(); };
+</script></body></html>

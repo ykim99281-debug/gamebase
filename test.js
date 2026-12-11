@@ -96,6 +96,8 @@ server.listen(0, async () => {
   assert.equal((await sj('POST', '/games', { slug: 'big-one', files: [{ path: 'index.html', data: Buffer.alloc(7 * 1024 * 1024, 97).toString('base64') }] }, c2.token))[0], 413, 'size limit');
   const list = (await sj('GET', '/games'))[1]; assert.ok(list.some(g => g.slug === 'kid-one' && g.by === 'Kid'), 'public list');
   assert.equal((await sj('GET', '/mine', null, c1.token))[1].length, 3);
+  assert.equal((await sj('GET', '/games/kid-one/source', null, c2.token))[0], 403, 'others cannot read source');
+  assert.ok((await sj('GET', '/games/kid-one/source', null, c1.token))[1].html.includes('hello game'), 'owner loads source for the editor');
   assert.equal((await sj('DELETE', '/games/kid-one', null, c2.token))[0], 403, 'others cannot delete');
   // each game has its own project: the game's api key cannot touch other data
   const gtxt = await (await fetch(base + '/g/kid-one/')).text(); const gkey = gtxt.match(/gb_[0-9a-f]{24}/)[0];

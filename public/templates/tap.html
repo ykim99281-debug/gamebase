@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>10초 탭 게임</title>
+<style>
+body{margin:0;background:#101426;color:#fff;font:16px system-ui,sans-serif;text-align:center;padding:16px}
+button{font:inherit;color:#fff;border:0;border-radius:14px;background:#3f51b5;padding:14px 22px;margin:6px}
+#tap{width:100%;max-width:360px;height:160px;font-size:32px;background:#e53935}
+.row{max-width:360px;margin:6px auto;display:flex;justify-content:space-between;background:#1c2244;padding:8px 12px;border-radius:10px}
+</style></head><body>
+<!-- 이 게임은 "서버 코드 없이" 만든 평범한 HTML 파일이에요. 올리면 gb(GameBase)가 자동으로 생겨요! -->
+<h2>⚡ 10초 탭 게임</h2>
+<div>점수 <b id="score">0</b> · 남은 시간 <b id="t">10.0</b></div>
+<button id="tap" disabled>시작을 누르세요</button><br>
+<button id="start">시작</button>
+<div id="msg"></div>
+<h3>🟢 지금 같이 하는 사람 (<span id="pn">0</span>)</h3><div id="peers"></div>
+<h3>🏆 랭킹</h3><div id="board"></div>
+<script>
+let score = 0, end = 0, run = false, timer;
+const $ = id => document.getElementById(id);
+const row = (a, b) => { const d = document.createElement('div'); d.className = 'row'; d.append(Object.assign(document.createElement('span'), { textContent: a }), Object.assign(document.createElement('span'), { textContent: b })); return d; };
+
+// 1) 로그인: 가짜 손님 계정을 자동으로 만들어요 (진짜 게임에선 로그인 화면을 넣으면 돼요)
+async function login() {
+  const me = gb.token ? await gb.me().catch(() => null) : null; if (me) return me;
+  const id = Math.random().toString(36).slice(2, 8);
+  return gb.signup(`guest${id}@guest.local`, 'guest-' + id, '손님' + id.slice(0, 3));
+}
+async function board() {
+  const top = await gb.topScores('tap10', 5); $('board').textContent = '';
+  top.forEach(e => $('board').append(row(`${e.rank}. ${e.name}`, e.score + '점')));
+}
+(async () => {
+  const me = await login();
+  // 2) 실시간: 같은 방에 들어온 사람들이 서로 보여요
+  gb.on('room', m => { $('pn').textContent = m.players.length; $('peers').textContent = '';
+    m.players.forEach(p => $('peers').append(row(p.name, (p.state.score || 0) + '점'))); });
+  await gb.connect(me.name); gb.joinRoom('tap-lobby', { score: 0 }); board();
+})();
+$('start').onclick = () => { score = 0; $('score').textContent = 0; run = true; end = Date.now() + 10000; $('tap').disabled = false; $('tap').textContent = '탭!'; $('msg').textContent = '';
+  gb.setState({ score: 0 }); clearInterval(timer);
+  timer = setInterval(async () => { const left = Math.max(0, end - Date.now()); $('t').textContent = (left / 1000).toFixed(1);
+    if (!left) { clearInterval(timer); run = false; $('tap').disabled = true; $('tap').textContent = '끝!';
+      // 3) 랭킹: 점수를 서버에 보내요
+      const r = await gb.submitScore('tap10', score); $('msg').textContent = r.improved ? '🎉 신기록!' : `내 최고 ${r.best}점`; board(); } }, 50); };
+$('tap').addEventListener('pointerdown', () => { if (!run) return; score++; $('score').textContent = score; gb.setState({ score }); });
+</script></body></html>

@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>내 게임</title>
+<style>
+body{margin:0;background:#101426;color:#fff;font:18px system-ui,sans-serif;text-align:center;padding:20px}
+button{font:inherit;color:#fff;border:0;border-radius:14px;background:#3f51b5;padding:16px 28px}
+</style></head><body>
+<h2>🎮 내 게임</h2>
+<p>점수: <b id="score">0</b></p>
+<button id="btn">눌러서 점수 올리기!</button>
+<script>
+// 여기에 내 게임 코드를 써요. 먼저 버튼을 누르면 점수가 올라가는 가장 간단한 게임이에요.
+let score = 0;
+document.getElementById('btn').onclick = () => {
+  score++;
+  document.getElementById('score').textContent = score;
+};
+</script></body></html>

@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>숫자 맞히기</title>
+<style>
+body{margin:0;background:#101426;color:#fff;font:18px system-ui,sans-serif;text-align:center;padding:20px}
+input,button{font:inherit;border-radius:12px;border:0;padding:12px;margin:6px}
+input{width:120px;text-align:center}button{background:#3f51b5;color:#fff}
+</style></head><body>
+<h2>🔢 숫자 맞히기</h2>
+<p>1부터 100 사이의 숫자를 맞혀 보세요!</p>
+<input id="n" type="number" inputmode="numeric"><button id="ok">확인</button>
+<p id="msg"></p><div id="rank"></div>
+<script>
+let answer = Math.floor(Math.random()*100)+1, tries = 0;
+const $ = id => document.getElementById(id);
+$('ok').onclick = async () => {
+  const n = +$('n').value; if(!n) return; tries++;
+  if(n < answer) $('msg').textContent = '⬆ 더 커요! (' + tries + '번째)';
+  else if(n > answer) $('msg').textContent = '⬇ 더 작아요! (' + tries + '번째)';
+  else {
+    $('msg').textContent = '🎉 정답! ' + tries + '번 만에 맞혔어요!';
+    if(window.gb){ try{                       // 적게 시도할수록 높은 순위 (order: 'asc')
+      if(!gb.token){ const id = Math.random().toString(36).slice(2,8); await gb.signup('g'+id+'@guest.local','guest-'+id,'손님'+id.slice(0,3)); }
+      await gb.submitScore('guess', tries, 'asc');
+      const top = await gb.topScores('guess', 5);
+      $('rank').innerHTML = '<h3>🏆 랭킹</h3>' + top.map(e => e.rank+'. '+e.name+' '+e.score+'번').join('<br>');
+    }catch(e){ console.log(e); } }
+    answer = Math.floor(Math.random()*100)+1; tries = 0;
+  }
+};
+</script></body></html>

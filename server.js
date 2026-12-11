@@ -239,6 +239,12 @@ async function studio(req, res, p, admin, ip) {
     if (!user) return json(res, 401, { error: '로그인이 필요해요' });
     return json(res, 200, Object.values(db.projects).flatMap(P => Object.values(P.games || {})).filter(g => g.owner === user.uid).map(g => ({ ...gameInfo(g), hidden: !!g.hidden })));
   }
+  if (p[2] === 'games' && p[3] && p[4] === 'source' && req.method === 'GET') { // the editor loads your own game's code
+    const [, g] = findGame(p[3]); if (!g) return json(res, 404, { error: 'not found' });
+    if (!admin && !(user && g.owner === user.uid)) return json(res, 403, { error: 'forbidden' });
+    const f = g.files['index.html'], buf = f.data ? Buffer.from(f.data, 'base64') : await blobGet(g.slug, f.id);
+    return json(res, 200, { slug: g.slug, name: g.name, html: buf ? buf.toString('utf8') : '', multi: Object.keys(g.files).length > 1 });
+  }
   if (p[2] === 'games' && p[3] && p[4] === 'report' && req.method === 'POST') {
     const [, g] = findGame(p[3]); if (!g || !g.listed) return json(res, 404, { error: 'not found' });
     const who = crypto.createHash('sha1').update(ip).digest('hex').slice(0, 8);

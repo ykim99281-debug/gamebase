@@ -1,0 +1,69 @@
+<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>게임 만들기 · GameBase</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:15px system-ui,sans-serif;background:#0f1220;color:#e6e8f0;display:flex;flex-direction:column;height:100dvh}
+header{padding:10px 12px;background:#171b2f;display:flex;gap:10px;align-items:center}header b{color:#ffb74d}.sp{flex:1}a{color:#80cbc4}
+.bar{padding:8px 10px;background:#12162a;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+input,select,button{font:inherit;background:#1f2440;color:#e6e8f0;border:1px solid #333a63;border-radius:8px;padding:8px 10px}
+button{background:#3949ab;border:0;cursor:pointer}button.alt{background:#2a2f50}button.go{background:#2e7d32}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:6px 10px;background:#12162a;white-space:nowrap}.chips button{background:#2a2f50;font-size:13px;padding:6px 10px;flex:0 0 auto}
+.tabs{display:flex}.tabs button{flex:1;border-radius:0;background:#171b2f;padding:10px}.tabs button.on{background:#3949ab}
+textarea{flex:1;width:100%;background:#0b0e1a;color:#d7e0ff;border:0;padding:10px;font:13px/1.45 ui-monospace,Menlo,monospace;resize:none;tab-size:2;white-space:pre;overflow:auto}
+iframe{flex:1;width:100%;border:0;background:#fff}
+#msg{padding:6px 12px;font-size:13px;color:#9fa8da;min-height:20px}
+</style></head><body>
+<header><b>✏️ 게임 만들기</b><span class="sp"></span><a href="/make.html">← 내 게임</a></header>
+<div id="need" hidden style="padding:16px">먼저 <a href="/make.html">로그인</a>해야 게임을 올릴 수 있어요. (만들고 실행해 보는 건 로그인 없이도 돼요!)</div>
+<div class="bar"><select id="tpl"><option value="blank">빈 게임</option><option value="tap">⚡ 10초 탭 (랭킹·같이하기)</option><option value="dodge">🟥 피하기 (랭킹)</option><option value="guess">🔢 숫자 맞히기 (랭킹)</option></select>
+<button class="alt" onclick="loadTpl()">불러오기</button></div>
+<div class="chips" id="chips"></div>
+<div class="tabs"><button id="t1" class="on" onclick="tab(1)">📝 코드</button><button id="t2" onclick="run()">▶ 실행해 보기</button></div>
+<textarea id="code" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off"></textarea>
+<iframe id="pv" sandbox="allow-scripts allow-forms allow-pointer-lock allow-modals" hidden></iframe>
+<div id="msg"></div>
+<div class="bar"><input id="name" placeholder="게임 이름" style="flex:1 1 110px;min-width:0"><input id="slug" placeholder="주소(영어 소문자·숫자·-)" style="flex:1 1 130px;min-width:0"><button class="go" onclick="pub()">💾 올리기</button></div>
+<script>
+const $=s=>document.querySelector(s);let tok=localStorage.getItem('studio_tok')||'';
+// ----- 코드 조각: 누르면 커서 자리에 넣어 줘요 -----
+const SNIP={
+ '로그인(손님)':"if(!gb.token){const id=Math.random().toString(36).slice(2,8);await gb.signup('g'+id+'@guest.local','guest-'+id,'손님'+id.slice(0,3));}\n",
+ '점수 올리기':"await gb.submitScore('내랭킹', score);\n",
+ '랭킹 보기':"const top = await gb.topScores('내랭킹', 5);\nconsole.log(top);\n",
+ '같이하기(방)':"await gb.connect('손님');\ngb.joinRoom('lobby', {score:0});\ngb.on('room', m => console.log(m.players));\n",
+ '저장하기':"await gb.collection('saves').set('내저장', {score: score});\n",
+ '터치 감지':"canvas.addEventListener('pointerdown', e => { /* 여기에 */ });\n",
+ '타이머':"setInterval(() => { /* 1초마다 */ }, 1000);\n"};
+$('#chips').innerHTML=Object.keys(SNIP).map(k=>`<button onclick="ins('${k}')">＋ ${k}</button>`).join('');
+function ins(k){const t=$('#code'),a=t.selectionStart,b=t.selectionEnd;t.setRangeText(SNIP[k],a,b,'end');t.focus();draft()}
+// ----- 미리보기: 서버 없이도 돌아가도록 가짜 gb를 넣어 줘요 (올리면 진짜 gb로 바뀌어요) -----
+const MOCK=`<script>(function(){var rows={},me=null,H={};window.gb={token:null,signup:async function(e,p,n){me={name:n||'나'};this.token='x';return me},login:async function(){return me},me:async function(){return me},
+submitScore:async function(b,s,o){var r=rows[b]=rows[b]||{o:'desc',s:[]};if(o)r.o=o;r.s.push(s);r.s.sort(function(x,y){return r.o=='asc'?x-y:y-x});return{best:r.s[0],improved:r.s[0]==s}},
+topScores:async function(b,n){var r=rows[b]||{s:[]};return r.s.slice(0,n||10).map(function(s,i){return{rank:i+1,name:(me&&me.name)||'나',score:s}})},
+connect:async function(){},joinRoom:function(){},setState:function(){},sendMessage:function(){},leaveRoom:function(){},on:function(e,f){H[e]=f},
+collection:function(){var d={};return{set:async function(i,v){d[i]=v},get:async function(i){return d[i]||null},add:async function(v){return v},list:async function(){return[]},update:async function(){},remove:async function(){},subscribe:function(){}}}};})();<\/script>`;
+function run(){tab(2);const h=$('#code').value,pv=$('#pv');pv.srcdoc=/<head[^>]*>/i.test(h)?h.replace(/<head[^>]*>/i,m=>m+MOCK):MOCK+h;$('#msg').textContent='미리보기에서는 랭킹·방이 가짜 서버(이 폰 안에서만)로 돌아가요. 올리면 진짜가 돼요.'}
+function tab(n){$('#code').hidden=n==2;$('#pv').hidden=n==1;$('#t1').className=n==1?'on':'';$('#t2').className=n==2?'on':'';if(n==1)$('#msg').textContent=''}
+$('#t1').onclick=()=>tab(1);
+async function loadTpl(){if($('#code').value.trim()&&!confirm('지금 코드가 지워져요. 불러올까요?'))return;$('#code').value=await (await fetch('/templates/'+$('#tpl').value+'.html')).text();tab(1);draft()}
+function draft(){localStorage.setItem('editor_draft',JSON.stringify({code:$('#code').value,name:$('#name').value,slug:$('#slug').value}))}
+['code','name','slug'].forEach(i=>$('#'+i).addEventListener('input',draft));
+// ----- 올리기 -----
+const u8=s=>btoa(unescape(encodeURIComponent(s)));
+async function pub(){
+  if(!tok){$('#need').hidden=false;return window.scrollTo(0,0)}
+  const slug=$('#slug').value.trim().toLowerCase();if(!slug)return $('#msg').textContent='❌ 주소를 써 주세요 (영어 소문자·숫자·-)';
+  $('#msg').textContent='올리는 중…';
+  try{const r=await fetch('/api/studio/games',{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+tok},body:JSON.stringify({slug,name:$('#name').value.trim()||slug,files:[{path:'index.html',data:u8($('#code').value)}]})});
+    const j=await r.json();if(!r.ok)throw new Error(j.error||'오류');
+    $('#msg').innerHTML='✅ 올라갔어요! <a href="'+j.url+'" target="_blank">'+location.origin+j.url+'</a>'}
+  catch(e){$('#msg').textContent='❌ '+e.message}}
+// ----- 시작: ?edit=주소 이면 내 게임을 불러와요 -----
+(async()=>{
+  const ed=new URLSearchParams(location.search).get('edit');
+  if(ed&&tok){try{const r=await fetch('/api/studio/games/'+ed+'/source',{headers:{authorization:'Bearer '+tok}});const j=await r.json();if(!r.ok)throw new Error(j.error);
+      $('#code').value=j.html;$('#name').value=j.name;$('#slug').value=j.slug;if(j.multi)$('#msg').textContent='⚠️ 이 게임은 파일이 여러 개예요. 여기서 올리면 index.html만 남아요.';return}catch(e){$('#msg').textContent='❌ '+e.message}}
+  const d=JSON.parse(localStorage.getItem('editor_draft')||'null');
+  if(d&&d.code){$('#code').value=d.code;$('#name').value=d.name||'';$('#slug').value=d.slug||''}
+  else{$('#code').value=await (await fetch('/templates/blank.html')).text()}
+  if(!tok)$('#need').hidden=false})();
+</script></body></html>
