@@ -78,5 +78,39 @@ server.listen(0, async () => {
   await upGame({ slug: 'own', trusted: true, files: [{ path: 'index.html', data: Buffer.from(html).toString('base64') }] });
   assert.equal((await fetch(base + '/g/own/')).headers.get('content-security-policy'), null, 'trusted game has no sandbox');
   await f('DELETE', '/admin/games/own', null, adm);
+  // studio: anyone can publish (sandboxed, limited, reportable)
+  const sj = async (m, p, b, tok) => { const r = await fetch(base + '/api/studio' + p, { method: m, headers: { 'content-type': 'application/json', ...(tok ? { authorization: 'Bearer ' + tok } : {}) }, body: b && JSON.stringify(b) }); return [r.status, await r.json().catch(() => ({})), r]; };
+  const [, c1] = await sj('POST', '/auth/signup', { email: 'c1@x.com', password: 'secret1', name: 'Kid' });
+  const [, c2] = await sj('POST', '/auth/signup', { email: 'c2@x.com', password: 'secret1', name: 'Other' });
+  const gp = (slug, name = slug) => ({ slug, name, files: [{ path: 'index.html', data: Buffer.from(html).toString('base64') }] });
+  assert.equal((await sj('POST', '/games', gp('kid-one')))[0], 401, 'upload needs login');
+  assert.equal((await sj('POST', '/games', gp('kid-one', 'Kid One'), c1.token))[0], 201);
+  const kg = await fetch(base + '/g/kid-one/'); assert.ok((await kg.text()).includes('hello game'));
+  const csp = kg.headers.get('content-security-policy'); assert.ok(csp.includes('sandbox') && !csp.includes('allow-same-origin') && !csp.includes('allow-popups'), 'user games sandboxed');
+  assert.equal((await sj('POST', '/games', { ...gp('kid-two'), trusted: true }, c1.token))[0], 201);
+  assert.ok(kg.headers.get('content-security-policy'));
+  assert.ok((await fetch(base + '/g/kid-two/')).headers.get('content-security-policy'), 'user cannot make trusted games');
+  assert.equal((await sj('POST', '/games', gp('kid-one'), c2.token))[0], 409, 'slug owned by someone else');
+  assert.equal((await sj('POST', '/games', gp('kid-three'), c1.token))[0], 201);
+  assert.equal((await sj('POST', '/games', gp('kid-four'), c1.token))[0], 403, 'max 3 games per user');
+  assert.equal((await sj('POST', '/games', { slug: 'big-one', files: [{ path: 'index.html', data: Buffer.alloc(7 * 1024 * 1024, 97).toString('base64') }] }, c2.token))[0], 413, 'size limit');
+  const list = (await sj('GET', '/games'))[1]; assert.ok(list.some(g => g.slug === 'kid-one' && g.by === 'Kid'), 'public list');
+  assert.equal((await sj('GET', '/mine', null, c1.token))[1].length, 3);
+  assert.equal((await sj('DELETE', '/games/kid-one', null, c2.token))[0], 403, 'others cannot delete');
+  // each game has its own project: the game's api key cannot touch other data
+  const gtxt = await (await fetch(base + '/g/kid-one/')).text(); const gkey = gtxt.match(/gb_[0-9a-f]{24}/)[0];
+  const dk = await (await fetch(base + '/api/admin/projects', { headers: { 'x-admin-key': 'k' } })).json();
+  assert.ok(!dk.some(p => p.id.startsWith('g-')), 'game projects hidden from console list');
+  assert.notEqual(gkey, dk.find(p => p.id === 'default').apiKey, 'game has its own api key');
+  for (let i = 0; i < 3; i++) await fetch(base + '/api/studio/games/kid-one/report', { method: 'POST', headers: { 'x-forwarded-for': '9.9.9.' + i } });
+  // reports come from distinct ips only when TRUST_PROXY is set; here all share one ip, so use the admin hide path too
+  await fetch(base + '/api/admin/allgames/kid-one/hide', { method: 'POST', headers: { 'x-admin-key': 'k' } });
+  assert.equal((await fetch(base + '/g/kid-one/')).status, 404, 'hidden game is blocked');
+  assert.ok(!(await sj('GET', '/games'))[1].some(g => g.slug === 'kid-one'), 'hidden game not listed');
+  assert.ok((await (await fetch(base + '/api/admin/allgames', { headers: { 'x-admin-key': 'k' } })).json()).some(g => g.slug === 'kid-one' && g.hidden), 'admin sees hidden');
+  await fetch(base + '/api/admin/allgames/kid-one/show', { method: 'POST', headers: { 'x-admin-key': 'k' } });
+  assert.equal((await fetch(base + '/g/kid-one/')).status, 200, 'admin can restore');
+  assert.equal((await sj('DELETE', '/games/kid-one', null, c1.token))[0], 200); assert.equal((await fetch(base + '/g/kid-one/')).status, 404, 'owner can delete');
+  assert.equal((await sj('POST', '/games', gp('kid-four'), c1.token))[0], 201, 'slot freed after delete');
   console.log('ALL TESTS PASSED'); process.exit(0);
 });

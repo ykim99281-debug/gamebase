@@ -1,0 +1,57 @@
+<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>내 게임 올리기 · GameBase</title>
+<style>
+body{margin:0;font:15px system-ui,sans-serif;background:#0f1220;color:#e6e8f0}
+header{padding:14px 16px;background:#171b2f;display:flex;gap:12px;align-items:center}header b{font-size:20px;color:#ffb74d}.sp{flex:1}
+a{color:#80cbc4}main{max-width:560px;margin:auto;padding:16px}
+.card{background:#171b2f;border-radius:12px;padding:16px;margin-bottom:14px}.card h3{margin:0 0 10px;color:#9fa8da}
+input,button{box-sizing:border-box;width:100%;background:#1f2440;color:#e6e8f0;border:1px solid #333a63;border-radius:8px;padding:11px;margin:5px 0;font:inherit}
+button{background:#3949ab;border:0;cursor:pointer}button.red{background:#c62828;width:auto;padding:7px 12px;margin:0}button.ghost{background:#2a2f50}
+.muted{color:#8a90b0;font-size:13px}.rule{background:#10142a;border-radius:8px;padding:10px;margin:8px 0}
+table{width:100%;border-collapse:collapse}td{padding:8px 4px;border-bottom:1px solid #2a2f50}
+</style></head><body>
+<header><b>🛠 내 게임 올리기</b><span class="sp"></span><a href="/">← 게임 목록</a></header>
+<main>
+<div class="card" id="auth"><h3>로그인 / 가입</h3>
+<input id="em" type="email" placeholder="이메일 (가짜여도 돼요, 예: kid1@a.com)" autocomplete="username">
+<input id="pw" type="password" placeholder="비밀번호 (6자 이상)" autocomplete="current-password">
+<input id="nm" placeholder="닉네임 (처음 가입할 때만, 게임 목록에 보여요)">
+<button onclick="go('login')">로그인</button><button class="ghost" onclick="go('signup')">처음이에요 · 가입하기</button>
+<div id="amsg" class="muted"></div>
+<div class="rule muted">⚠️ 실제 이름·전화번호·주소·학교 같은 <b>개인정보는 넣지 마세요.</b> 닉네임과 가짜 이메일을 써요.</div></div>
+
+<div id="app" hidden>
+<div class="card"><h3>게임 올리기 <span class="muted" id="who"></span></h3>
+<input id="slug" placeholder="게임 주소 (영어 소문자·숫자·-, 예: my-game)">
+<input id="name" placeholder="게임 이름">
+<input id="files" type="file" multiple accept=".html,.js,.css,.json,.png,.jpg,.jpeg,.gif,.webp,.svg,.mp3,.ogg,.wav,.woff2,.txt">
+<button onclick="up()">올리기</button><div id="umsg" class="muted"></div>
+<div class="rule muted">• 게임은 <b>3개</b>까지, 합쳐서 <b>6MB</b> 이하<br>• 시작 파일은 <code>index.html</code> (html 파일이 하나뿐이면 자동)<br>• 내가 만든 게임만 올려요. 나쁜 내용은 신고되면 숨겨지거나 지워져요.<br>• 게임 안에서 <code>gb</code>로 로그인·랭킹·실시간 방 기능을 쓸 수 있어요.</div></div>
+<div class="card"><h3>내 게임</h3><div id="mine" class="muted">불러오는 중…</div><button class="ghost" onclick="logout()" style="margin-top:12px">로그아웃</button></div>
+</div></main>
+<script>
+const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let tok=localStorage.getItem('studio_tok')||'';
+async function call(m,p,b){const r=await fetch('/api/studio'+p,{method:m,headers:{'content-type':'application/json',...(tok?{authorization:'Bearer '+tok}:{})},body:b&&JSON.stringify(b)});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'오류 '+r.status);return j}
+async function go(kind){
+  try{const b={email:$('#em').value.trim(),password:$('#pw').value};if(kind==='signup')b.name=$('#nm').value.trim()||b.email.split('@')[0];
+    const j=await call('POST','/auth/'+kind,b);tok=j.token;localStorage.setItem('studio_tok',tok);localStorage.setItem('studio_name',j.user.name);show()}
+  catch(e){$('#amsg').textContent='❌ '+e.message}}
+function logout(){tok='';localStorage.removeItem('studio_tok');show()}
+async function show(){
+  const on=!!tok;$('#auth').hidden=on;$('#app').hidden=!on;if(!on)return;
+  $('#who').textContent='· '+(localStorage.getItem('studio_name')||'');
+  try{const gs=await call('GET','/mine');$('#mine').innerHTML=gs.length?'<table>'+gs.map(g=>`<tr><td><a href="/g/${esc(g.slug)}/" target="_blank">${esc(g.name)}</a>${g.hidden?' <b style="color:#ef5350">(숨김)</b>':''}<br><span class="muted">/g/${esc(g.slug)}/ · ${(g.size/1024).toFixed(0)}KB</span></td><td><button class="red" onclick="del('${esc(g.slug)}')">삭제</button></td></tr>`).join('')+'</table>':'아직 올린 게임이 없어요.'}
+  catch(e){if(/로그인/.test(e.message))logout();else $('#mine').textContent=e.message}}
+const b64=f=>new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result.split(',')[1]);fr.readAsDataURL(f)});
+async function up(){
+  const fs=[...$('#files').files];if(!fs.length)return $('#umsg').textContent='파일을 골라 주세요';
+  $('#umsg').textContent='올리는 중…';
+  try{const files=await Promise.all(fs.map(async f=>({path:f.name,data:await b64(f)})));
+    const slug=$('#slug').value.trim()||fs[0].name.replace(/\.[^.]+$/,'').toLowerCase().replace(/[^a-z0-9-]/g,'-');
+    const r=await call('POST','/games',{slug,name:$('#name').value.trim()||slug,files});
+    const url=location.origin+r.url;$('#umsg').innerHTML='✅ 올라갔어요! <a href="'+esc(url)+'" target="_blank">'+esc(url)+'</a>';show()}
+  catch(e){$('#umsg').textContent='❌ '+e.message}}
+async function del(s){if(confirm(s+' 게임을 삭제할까요?')){try{await call('DELETE','/games/'+s);show()}catch(e){alert(e.message)}}}
+show();
+</script></body></html>

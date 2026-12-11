@@ -22,6 +22,8 @@ async function loadState() {
   if (pool) {
     await pool.query('create table if not exists gamebase_state (id int, data jsonb)');
     await pool.query('create unique index if not exists gamebase_state_id on gamebase_state (id)');
+    await pool.query('create table if not exists gamebase_blobs (slug text, id text, data text)');
+    await pool.query('create unique index if not exists gamebase_blobs_k on gamebase_blobs (slug, id)');
     const r = await pool.query('select data from gamebase_state where id = 1');
     if (r.rows[0]) db = { ...db, ...r.rows[0].data };
   } else if (fs.existsSync(DATA_FILE)) db = { ...db, ...JSON.parse(fs.readFileSync(DATA_FILE, 'utf8')) };
@@ -30,6 +32,7 @@ async function loadState() {
     delete db.users; delete db.docs; delete db.boards; delete db.rules;
   }
   if (!db.projects.default) newProject('default', 'default');
+  if (!db.projects.studio) newProject('studio', 'studio'); // accounts of people who upload games
   if (process.env.ADMIN_KEY) db.adminKey = process.env.ADMIN_KEY;
   save();
 }
@@ -43,6 +46,26 @@ async function flush() { // serialized so two saves never overlap
 }
 const save = () => { clearTimeout(t); t = setTimeout(pool ? flush : () => fs.writeFile(DATA_FILE, JSON.stringify(db), () => {}), 200); };
 const ready = loadState();
+// Game files live outside the main JSON state (Postgres table, or files on disk) so many games don't bloat every save.
+const GAMES_DIR = process.env.GAMES_DIR || path.join(UPLOADS, '_games');
+const blobCache = new Map(); let cacheBytes = 0; // tiny LRU so popular games aren't re-read from the DB on every request
+async function blobPut(slug, id, buf) {
+  if (pool) await pool.query('insert into gamebase_blobs (slug, id, data) values ($1, $2, $3) on conflict (slug, id) do update set data = excluded.data', [slug, id, buf.toString('base64')]);
+  else { const d = path.join(GAMES_DIR, slug); fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(path.join(d, id), buf); }
+}
+async function blobGet(slug, id) {
+  const ck = slug + '/' + id, hit = blobCache.get(ck); if (hit) { blobCache.delete(ck); blobCache.set(ck, hit); return hit; }
+  let buf = null;
+  if (pool) { const r = await pool.query('select data from gamebase_blobs where slug = $1 and id = $2', [slug, id]); if (r.rows[0]) buf = Buffer.from(r.rows[0].data, 'base64'); }
+  else try { buf = fs.readFileSync(path.join(GAMES_DIR, slug, id)); } catch {}
+  if (buf && buf.length < 8e6) { blobCache.set(ck, buf); cacheBytes += buf.length; for (const [k, v] of blobCache) { if (cacheBytes <= 24e6) break; blobCache.delete(k); cacheBytes -= v.length; } }
+  return buf;
+}
+async function blobDel(slug) {
+  for (const [k, v] of blobCache) if (k.startsWith(slug + '/')) { blobCache.delete(k); cacheBytes -= v.length; }
+  if (pool) await pool.query('delete from gamebase_blobs where slug = $1', [slug]).catch(() => {});
+  else fs.rmSync(path.join(GAMES_DIR, slug), { recursive: true, force: true });
+}
 process.on('SIGTERM', async () => { // platforms stop the app on every deploy: save the last writes first
   clearTimeout(t);
   try { pool ? await flush() : fs.writeFileSync(DATA_FILE, JSON.stringify(db)); } catch {}
@@ -88,7 +111,7 @@ function emitChange(P, col, id, doc) {
 
 // ---------- HTTP ----------
 const json = (res, code, obj) => { res.writeHead(code, { 'content-type': 'application/json', 'access-control-allow-origin': '*' }); res.end(JSON.stringify(obj)); };
-const body = (req, max = 1e6) => new Promise(r => { let d = ''; req.on('data', c => { d += c; if (d.length > max) req.destroy(); }); req.on('end', () => { try { r(d ? JSON.parse(d) : {}); } catch { r(null); } }); });
+const body = (req, max = 1e6) => new Promise(r => { let d = '', big = false; req.on('data', c => { if (big) return; d += c; if (d.length > max) { big = true; d = ''; } }); req.on('end', () => { if (big) return r({ __tooBig: true }); try { r(d ? JSON.parse(d) : {}); } catch { r(null); } }); });
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css' };
 
 
@@ -137,19 +160,22 @@ function files(req, res, p, P, user, admin) {
 const GAME_TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.txt': 'text/plain; charset=utf-8',
   '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp', '.svg': 'image/svg+xml',
   '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.wav': 'audio/wav', '.woff2': 'font/woff2', '.ico': 'image/x-icon' };
-const MAX_GAME = 12 * 1024 * 1024;
+const MAX_GAME = 12 * 1024 * 1024, MAX_USER_GAME = 6 * 1024 * 1024, MAX_USER_GAMES = 3;
 const findGame = slug => { for (const P of Object.values(db.projects)) if (P.games && P.games[slug]) return [P, P.games[slug]]; return []; };
-function serveGame(req, res, u, p) { // GET /g/<slug>/<path>
+const SLUG_RE = /^[a-z0-9][a-z0-9-]{1,29}$/;
+const gameSize = g => g.size ?? Object.values(g.files).reduce((n, f) => n + (f.size ?? Buffer.byteLength(f.data || '', 'base64')), 0);
+async function serveGame(req, res, u, p) { // GET /g/<slug>/<path>
   const [P, g] = findGame(p[1]);
-  if (!g) { res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' }); return res.end('게임을 찾을 수 없어요'); }
+  if (!g || g.hidden) { res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' }); return res.end('게임을 찾을 수 없어요'); }
   if (p.length === 2 && !u.pathname.endsWith('/')) { res.writeHead(301, { location: u.pathname + '/' }); return res.end(); }
-  let rel = decodeURIComponent(p.slice(2).join('/')) || 'index.html';
+  let rel; try { rel = decodeURIComponent(p.slice(2).join('/')) || 'index.html'; } catch { rel = ''; }
   const f = g.files[rel];
   if (!f) { res.writeHead(404, { 'content-type': 'text/plain' }); return res.end('Not found'); }
   const headers = { 'content-type': f.type, 'x-content-type-options': 'nosniff', 'access-control-allow-origin': '*', 'cache-control': 'no-cache',
-    // Untrusted games run in an opaque origin (can't read the console's saved admin key). Trusted (own) games get real storage.
-    ...(g.trusted ? {} : { 'content-security-policy': 'sandbox allow-scripts allow-forms allow-popups allow-pointer-lock allow-modals' }) };
-  let data = Buffer.from(f.data, 'base64');
+    // Untrusted games run in an opaque origin (can't read the console's saved admin key). Only the admin's own games can be "trusted".
+    ...(g.trusted ? {} : { 'content-security-policy': 'sandbox allow-scripts allow-forms allow-pointer-lock allow-modals' }) };
+  let data = f.data ? Buffer.from(f.data, 'base64') : await blobGet(g.slug, f.id);
+  if (!data) { res.writeHead(404, { 'content-type': 'text/plain' }); return res.end('Not found'); }
   if (f.type.startsWith('text/html')) {
     const origin = `${(req.headers['x-forwarded-proto'] || 'http').split(',')[0]}://${req.headers.host}`;
     const boot = `<script>try{localStorage.getItem('_')}catch(e){var m={};Object.defineProperty(window,'localStorage',{configurable:true,value:{getItem:function(k){return k in m?m[k]:null},setItem:function(k,v){m[k]=String(v)},removeItem:function(k){delete m[k]},clear:function(){m={}},key:function(i){return Object.keys(m)[i]||null},get length(){return Object.keys(m).length}}})}</script>`
@@ -160,28 +186,85 @@ function serveGame(req, res, u, p) { // GET /g/<slug>/<path>
   }
   headers['content-length'] = data.length; res.writeHead(200, headers); res.end(data);
 }
-async function adminGames(req, res, p, P) { // admin only: list / upload / delete
+// Validate an upload: returns { files: {rel: {type, buf}} } or { err, code }.
+function readUpload(list, max) {
+  if (!Array.isArray(list) || !list.length) return { err: 'files required', code: 400 };
+  const files = {}; let total = 0;
+  for (const f of list) {
+    const rel = String(f.path || '').replace(/\\/g, '/').replace(/^\/+/, '');
+    const ext = path.extname(rel).toLowerCase();
+    if (!rel || rel.split('/').some(s => s === '..' || s === '' || s.startsWith('.')) || !GAME_TYPES[ext]) return { err: '올릴 수 없는 파일: ' + rel, code: 400 };
+    const buf = Buffer.from(String(f.data || ''), 'base64'); total += buf.length;
+    if (total > max) return { err: `게임 전체 크기는 ${max >> 20}MB까지예요`, code: 413 };
+    files[rel] = { type: GAME_TYPES[ext], buf };
+  }
+  if (!files['index.html']) { const h = Object.keys(files).filter(k => k.endsWith('.html')); if (h.length === 1) { files['index.html'] = files[h[0]]; delete files[h[0]]; } }
+  if (!files['index.html']) return { err: 'index.html(시작 파일)이 필요해요', code: 400 };
+  return { files, total };
+}
+async function storeGame(P, slug, name, up, extra) { // writes blobs, then the metadata
+  await blobDel(slug);
+  const meta = {};
+  for (const [rel, f] of Object.entries(up.files)) { const id = crypto.createHash('sha1').update(rel).digest('hex').slice(0, 16); await blobPut(slug, id, f.buf); meta[rel] = { type: f.type, size: f.buf.length, id }; }
+  (P.games = P.games || {})[slug] = { slug, name: String(name || slug).slice(0, 40), created: P.games[slug]?.created || Date.now(), files: meta, size: up.total, reports: [], ...extra };
+  save();
+}
+async function dropGame(slug) {
+  const [P] = findGame(slug); if (!P) return false;
+  delete P.games[slug]; if (P.id === 'g-' + slug) delete db.projects[P.id];
+  await blobDel(slug); save(); return true;
+}
+const gameInfo = g => ({ slug: g.slug, name: g.name, by: g.ownerName || null, created: g.created, size: gameSize(g) });
+async function adminGames(req, res, p, P) { // admin only: list / upload / delete (own, trusted-capable games)
   const slug = p[3];
-  if (req.method === 'GET') return json(res, 200, Object.values(P.games || {}).map(g => ({ slug: g.slug, name: g.name, files: Object.keys(g.files).length, trusted: !!g.trusted, size: Object.values(g.files).reduce((n, f) => n + Buffer.byteLength(f.data, 'base64'), 0), created: g.created })));
-  if (req.method === 'DELETE' && slug) { if (!P.games?.[slug]) return json(res, 404, { error: 'not found' }); delete P.games[slug]; save(); return json(res, 200, { ok: true }); }
+  if (req.method === 'GET') return json(res, 200, Object.values(P.games || {}).map(g => ({ ...gameInfo(g), files: Object.keys(g.files).length, trusted: !!g.trusted, listed: !!g.listed })));
+  if (req.method === 'DELETE' && slug) { if (!P.games?.[slug]) return json(res, 404, { error: 'not found' }); await dropGame(slug); return json(res, 200, { ok: true }); }
   if (req.method === 'POST') {
-    const b = await body(req, 18e6); if (!b || !Array.isArray(b.files)) return json(res, 400, { error: 'files required' });
+    const b = await body(req, 18e6); if (!b) return json(res, 400, { error: 'invalid json' }); if (b.__tooBig) return json(res, 413, { error: '게임 전체 크기는 12MB까지예요' });
     const name = String(b.slug || '').toLowerCase();
-    if (!/^[a-z0-9][a-z0-9-]{1,29}$/.test(name)) return json(res, 400, { error: '게임 주소는 영어 소문자·숫자·-(2~30자)만 가능해요' });
+    if (!SLUG_RE.test(name)) return json(res, 400, { error: '게임 주소는 영어 소문자·숫자·-(2~30자)만 가능해요' });
     const [oP] = findGame(name); if (oP && oP !== P) return json(res, 409, { error: '이미 쓰는 주소예요' });
-    const files = {}; let total = 0;
-    for (const f of b.files) {
-      const rel = String(f.path || '').replace(/\\/g, '/').replace(/^\/+/, '');
-      const ext = path.extname(rel).toLowerCase();
-      if (!rel || rel.split('/').some(s => s === '..' || s === '' || s.startsWith('.')) || !GAME_TYPES[ext]) return json(res, 400, { error: '올릴 수 없는 파일: ' + rel });
-      const size = Buffer.byteLength(String(f.data || ''), 'base64'); total += size;
-      if (total > MAX_GAME) return json(res, 413, { error: '게임 전체 크기는 12MB까지예요' });
-      files[rel] = { type: GAME_TYPES[ext], data: String(f.data || '') };
-    }
-    if (!files['index.html']) { const h = Object.keys(files).filter(k => k.endsWith('.html')); if (h.length === 1) { files['index.html'] = files[h[0]]; delete files[h[0]]; } }
-    if (!files['index.html']) return json(res, 400, { error: 'index.html(시작 파일)이 필요해요' });
-    (P.games = P.games || {})[name] = { slug: name, name: String(b.name || name).slice(0, 40), created: P.games[name]?.created || Date.now(), trusted: b.trusted === true, files };
-    save(); return json(res, 201, { slug: name, url: `/g/${name}/`, files: Object.keys(files).length });
+    const up = readUpload(b.files, MAX_GAME); if (up.err) return json(res, up.code, { error: up.err });
+    await storeGame(P, name, b.name, up, { trusted: b.trusted === true, listed: b.listed === true, owner: 'admin', ownerName: '관리자' });
+    return json(res, 201, { slug: name, url: `/g/${name}/`, files: Object.keys(up.files).length });
+  }
+  json(res, 404, { error: 'not found' });
+}
+// ---------- studio: anyone can sign up and publish games (always sandboxed, own project per game) ----------
+async function studio(req, res, p, admin, ip) {
+  const SP = db.projects.studio, user = verify((req.headers.authorization || '').replace('Bearer ', ''), SP);
+  const live = () => Object.values(db.projects).flatMap(P => Object.values(P.games || {})).filter(g => g.listed && !g.hidden);
+  if (p[2] === 'games' && !p[3] && req.method === 'GET') return json(res, 200, live().sort((a, z) => z.created - a.created).map(gameInfo));
+  if (p[2] === 'mine' && req.method === 'GET') {
+    if (!user) return json(res, 401, { error: '로그인이 필요해요' });
+    return json(res, 200, Object.values(db.projects).flatMap(P => Object.values(P.games || {})).filter(g => g.owner === user.uid).map(g => ({ ...gameInfo(g), hidden: !!g.hidden })));
+  }
+  if (p[2] === 'games' && p[3] && p[4] === 'report' && req.method === 'POST') {
+    const [, g] = findGame(p[3]); if (!g || !g.listed) return json(res, 404, { error: 'not found' });
+    const who = crypto.createHash('sha1').update(ip).digest('hex').slice(0, 8);
+    if (!(g.reports = g.reports || []).includes(who)) g.reports.push(who);
+    if (g.reports.length >= 3) g.hidden = true; // hidden until the admin looks at it
+    save(); return json(res, 200, { ok: true });
+  }
+  if (p[2] === 'games' && req.method === 'POST' && !p[3]) {
+    if (!user) return json(res, 401, { error: '로그인이 필요해요' });
+    if (limited('up:' + user.uid, 10, 3600000)) return json(res, 429, { error: '너무 자주 올렸어요. 잠시 후에 다시 해 주세요' });
+    const b = await body(req, 9e6); if (!b) return json(res, 400, { error: 'invalid json' }); if (b.__tooBig) return json(res, 413, { error: '게임 전체 크기는 6MB까지예요' });
+    const slug = String(b.slug || '').toLowerCase();
+    if (!SLUG_RE.test(slug)) return json(res, 400, { error: '게임 주소는 영어 소문자·숫자·-(2~30자)만 가능해요' });
+    const [oP, og] = findGame(slug);
+    if (og && og.owner !== user.uid) return json(res, 409, { error: '이미 쓰는 주소예요' });
+    const mine = Object.values(db.projects).flatMap(P => Object.values(P.games || {})).filter(g => g.owner === user.uid).length;
+    if (!og && mine >= MAX_USER_GAMES) return json(res, 403, { error: `게임은 ${MAX_USER_GAMES}개까지 올릴 수 있어요. 하나를 지워 주세요` });
+    const up = readUpload(b.files, MAX_USER_GAME); if (up.err) return json(res, up.code, { error: up.err });
+    const GP = oP || db.projects['g-' + slug] || newProject(String(b.name || slug).slice(0, 40), 'g-' + slug);
+    await storeGame(GP, slug, b.name, up, { trusted: false, listed: true, owner: user.uid, ownerName: user.name, hidden: og?.hidden || false });
+    return json(res, 201, { slug, url: `/g/${slug}/` });
+  }
+  if (p[2] === 'games' && p[3] && req.method === 'DELETE') {
+    const [, g] = findGame(p[3]); if (!g) return json(res, 404, { error: 'not found' });
+    if (!admin && !(user && g.owner === user.uid)) return json(res, 403, { error: 'forbidden' });
+    await dropGame(p[3]); return json(res, 200, { ok: true });
   }
   json(res, 404, { error: 'not found' });
 }
@@ -190,7 +273,7 @@ const server = http.createServer(async (req, res) => {
   const u = new URL(req.url, 'http://x'); const p = u.pathname.split('/').filter(Boolean);
   if (req.method === 'OPTIONS') { res.writeHead(204, { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type, x-api-key, x-admin-key', 'access-control-allow-methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS' }); return res.end(); }
   if (u.pathname === '/healthz') return json(res, 200, { ok: true });
-  if (p[0] === 'g' && p[1] && req.method === 'GET') return serveGame(req, res, u, p);
+  if (p[0] === 'g' && p[1] && req.method === 'GET') return serveGame(req, res, u, p).catch(e => { console.error(e); res.headersSent || json(res, 500, { error: 'server error' }); });
   if (p[0] !== 'api') { // static
     let f = path.join(PUB, u.pathname === '/' ? 'index.html' : u.pathname);
     if (!f.startsWith(PUB) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); return res.end('Not found'); }
@@ -199,13 +282,27 @@ const server = http.createServer(async (req, res) => {
   const ip = (process.env.TRUST_PROXY && req.headers['x-forwarded-for']?.split(',').pop().trim()) || req.socket.remoteAddress, authRoute = p[1] === 'auth' && req.method === 'POST';
   if (limited(ip + (authRoute ? ':auth' : ''), authRoute ? +process.env.AUTH_RATE_LIMIT || 120 : +process.env.RATE_LIMIT || 300)) return json(res, 429, { error: 'rate limit exceeded' });
   const admin = req.headers['x-admin-key'] === db.adminKey;
+  let forced = null;
+  if (p[1] === 'studio') {
+    if (p[2] === 'auth') { p.splice(1, 1); forced = db.projects.studio; } // /api/studio/auth/* = normal auth, on the studio project
+    else return studio(req, res, p, admin, ip).catch(e => { console.error(e); res.headersSent || json(res, 500, { error: 'server error' }); });
+  }
+  if (p[1] === 'admin' && p[2] === 'allgames') { // every game on the server (admin only): list, hide/show, delete
+    if (!admin) return json(res, 401, { error: 'admin key required' });
+    const all = () => Object.values(db.projects).flatMap(P => Object.values(P.games || {}));
+    if (req.method === 'GET') return json(res, 200, all().map(g => ({ ...gameInfo(g), owner: g.owner, listed: !!g.listed, hidden: !!g.hidden, reports: (g.reports || []).length })));
+    const [, g] = findGame(p[3]); if (!g) return json(res, 404, { error: 'not found' });
+    if (req.method === 'DELETE') { await dropGame(p[3]); return json(res, 200, { ok: true }); }
+    if (req.method === 'POST' && (p[4] === 'hide' || p[4] === 'show')) { g.hidden = p[4] === 'hide'; if (!g.hidden) g.reports = []; save(); return json(res, 200, { ok: true }); }
+    return json(res, 404, { error: 'not found' });
+  }
   if (p[1] === 'admin' && p[2] === 'projects') { // project management (admin only)
     if (!admin) return json(res, 401, { error: 'admin key required' });
     if (req.method === 'POST') { const nb = await body(req); if (!nb?.name) return json(res, 400, { error: 'name required' }); const np = newProject(String(nb.name).slice(0, 40)); save(); return json(res, 201, { id: np.id, name: np.name, apiKey: np.apiKey }); }
-    return json(res, 200, Object.values(db.projects).map(({ id, name, apiKey }) => ({ id, name, apiKey })));
+    return json(res, 200, Object.values(db.projects).filter(x => !x.id.startsWith('g-')).map(({ id, name, apiKey }) => ({ id, name, apiKey })));
   }
   const key = req.headers['x-api-key'] || u.searchParams.get('apiKey');
-  const P = key ? projectByKey(key) : (admin && u.searchParams.get('project') && db.projects[u.searchParams.get('project')]) || db.projects.default;
+  const P = forced || (key ? projectByKey(key) : (admin && u.searchParams.get('project') && db.projects[u.searchParams.get('project')]) || db.projects.default);
   if (!P) return json(res, 401, { error: 'invalid api key' });
   const tok = (req.headers.authorization || '').replace('Bearer ', '');
   const user = verify(tok, P); const uid = user?.uid;
@@ -213,6 +310,7 @@ const server = http.createServer(async (req, res) => {
   if (p[1] === 'files') return files(req, res, p, P, user, admin);
   const b = ['POST', 'PUT', 'PATCH'].includes(req.method) ? await body(req) : {};
   if (b === null) return json(res, 400, { error: 'invalid json' });
+  if (b.__tooBig) return json(res, 413, { error: 'request too large' });
   try {
     // --- auth ---
     if (p[1] === 'auth') {

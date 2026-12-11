@@ -18,6 +18,8 @@ async function boot() {
   const A = { authorization: 'Bearer ' + u.token };
   const [, doc] = await f('POST', '/db/notes', { text: 'still here' }, A);
   await f('POST', '/boards/race', { score: 9.5, order: 'asc' }, A);
+  const gdata = Buffer.from('<html><body>persisted game</body></html>').toString('base64');
+  assert.equal((await f('POST', '/admin/games', { slug: 'pgame', files: [{ path: 'index.html', data: gdata }] }, { 'x-admin-key': 'k' }))[0], 201);
   await new Promise(r => setTimeout(r, 500)); // debounced save
   const { Pool } = adapter; const rows = (await new Pool().query('select data from gamebase_state where id = 1')).rows;
   assert.equal(rows.length, 1, 'state row saved in Postgres');
@@ -27,5 +29,7 @@ async function boot() {
   assert.equal((await f('POST', '/auth/login', { email: 'keep@x.com', password: 'secret1' }))[0], 200, 'account survived restart');
   assert.equal((await f('GET', `/db/notes/${doc._id}`, null, A))[1].text, 'still here', 'old token valid + doc survived');
   assert.equal((await f('GET', '/boards/race'))[1][0].score, 9.5, 'leaderboard survived');
+  const gp = await (await fetch(server.address && `http://localhost:${server.address().port}/g/pgame/`)).text();
+  assert.ok(gp.includes('persisted game'), 'hosted game files survived restart (blobs in Postgres)');
   console.log('PG PERSISTENCE TEST PASSED'); process.exit(0);
 })().catch(e => { console.error(e); process.exit(1); });
