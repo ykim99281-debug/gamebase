@@ -1,0 +1,49 @@
+<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>채팅 · GameBase</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:15px system-ui,sans-serif;background:#0f1220;color:#e6e8f0;display:flex;flex-direction:column;height:100dvh}
+header{padding:12px 14px;background:#171b2f;display:flex;gap:10px;align-items:center}header b{color:#ffb74d}.sp{flex:1}a{color:#80cbc4}
+main{flex:1;overflow:auto;padding:12px;max-width:640px;width:100%;margin:auto}
+.card{background:#171b2f;border-radius:12px;padding:12px;margin-bottom:12px}.muted{color:#8a90b0;font-size:13px}
+.th{display:flex;align-items:center;gap:10px;padding:11px 8px;border-bottom:1px solid #2a2f50;cursor:pointer}.th:last-child{border:0}
+.av{width:38px;height:38px;border-radius:50%;background:#3949ab;display:flex;align-items:center;justify-content:center;font-weight:bold;flex:0 0 auto}.av.ad{background:#ffb74d;color:#222}
+.th .t{flex:1;min-width:0}.th .t b{display:block}.th .t span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#8a90b0;font-size:13px}
+.badge{background:#e53935;color:#fff;border-radius:12px;padding:2px 8px;font-size:12px}
+input,button{font:inherit;background:#1f2440;color:#e6e8f0;border:1px solid #333a63;border-radius:8px;padding:10px}button{background:#3949ab;border:0;cursor:pointer}button.alt{background:#2a2f50}button.red{background:#c62828}
+#msgs{display:flex;flex-direction:column;gap:6px}.m{max-width:80%;padding:8px 12px;border-radius:14px;background:#252b4d;align-self:flex-start;word-break:break-word;white-space:pre-wrap}.m.me{background:#3949ab;align-self:flex-end}.m.bc{background:#5d4037}.m small{display:block;color:#aab;font-size:11px;margin-top:2px}
+.compose{display:flex;gap:8px;padding:10px;background:#171b2f}.compose input{flex:1;min-width:0}
+.warn{background:#10142a;border-radius:8px;padding:8px 10px;color:#8a90b0;font-size:12px;margin:8px 0}
+</style></head><body>
+<header><button class="alt" id="back" onclick="home()" hidden>←</button><b id="ttl">💬 채팅</b><span class="sp"></span><a href="/">🏠 홈</a></header>
+<main id="main"></main>
+<div class="compose" id="compose" hidden><input id="txt" placeholder="메시지를 써요" maxlength="300" onkeydown="if(event.key==='Enter')send()"><button onclick="send()">보내기</button></div>
+<script>
+const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let tok=localStorage.getItem('studio_tok')||'',cur=null,timer=null,meId=null;
+async function call(m,p,b){const r=await fetch('/api/studio/chat'+p,{method:m,headers:{'content-type':'application/json',authorization:'Bearer '+tok},body:b&&JSON.stringify(b)});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||r.status);return j}
+function ago(t){if(!t)return'';const d=new Date(t),n=new Date();return d.toDateString()===n.toDateString()?d.toTimeString().slice(0,5):(d.getMonth()+1)+'/'+d.getDate()}
+async function home(){
+  cur=null;clearInterval(timer);$('#compose').hidden=true;$('#back').hidden=true;$('#ttl').textContent='💬 채팅';
+  if(!tok){$('#main').innerHTML='<div class="card">채팅을 하려면 <a href="/make.html">로그인</a>해야 해요.</div>';return}
+  try{const j=await call('GET','/inbox');
+    $('#main').innerHTML=`<div class="card">${j.threads.map(t=>`<div class="th" onclick="open_('${t.id}')"><div class="av ${t.id==='admin'?'ad':''}">${t.id==='admin'?'👑':esc(t.name[0]||'?')}</div><div class="t"><b>${esc(t.name)}${t.id==='admin'?' <span style="display:inline;color:#ffb74d">· 게임 요청은 여기로!</span>':''}</b><span>${esc(t.last||'대화를 시작해 보세요')}</span></div><div class="muted">${ago(t.at)}</div>${t.unread?`<span class="badge">${t.unread}</span>`:''}</div>`).join('')}</div>
+    ${j.requests.length?`<div class="card"><b>친구 요청</b>${j.requests.map(r=>`<div class="th" style="cursor:default"><div class="av">${esc(r.name[0]||'?')}</div><div class="t"><b>${esc(r.name)}</b></div><button onclick="acc('${r.id}','accept')">수락</button><button class="alt" onclick="acc('${r.id}','decline')">거절</button></div>`).join('')}</div>`:''}
+    <div class="card"><b>친구 추가</b><p class="muted">내 친구 코드: <b style="color:#ffb74d;font-size:18px;letter-spacing:2px">${j.code}</b><br>친구가 이 코드를 입력하면 친구 요청이 가요. 아는 친구한테만 알려 주세요!</p>
+    <div style="display:flex;gap:8px"><input id="code" placeholder="친구 코드 (6자리)" maxlength="6" style="flex:1;min-width:0;text-transform:uppercase"><button onclick="addF()">추가</button></div><div id="fm" class="muted" style="margin-top:6px"></div></div>
+    <div class="warn">⚠️ 실제 이름·전화번호·주소·학교 같은 <b>개인정보는 보내지 마세요.</b> 이상한 사람은 차단할 수 있어요.</div>`;
+  }catch(e){if(/로그인/.test(e.message)){tok='';localStorage.removeItem('studio_tok');home()}else $('#main').textContent=e.message}}
+async function addF(){try{const j=await call('POST','/friends',{code:$('#code').value});$('#fm').textContent=j.accepted?'🎉 '+j.name+'님과 친구가 됐어요!':j.already?'이미 친구예요':'✅ '+j.name+'님에게 친구 요청을 보냈어요'; if(j.accepted)setTimeout(home,800)}catch(e){$('#fm').textContent='❌ '+e.message}}
+async function acc(id,a){await call('POST','/friends/'+id+'/'+a,{});home()}
+async function open_(id){cur=id;$('#back').hidden=false;await refresh(true);clearInterval(timer);timer=setInterval(()=>refresh(false),4000)}
+async function refresh(first){
+  if(!cur)return;
+  try{const j=await call('GET','/t/'+cur);const box=$('#msgs'),atBottom=!box||box.scrollHeight-box.scrollTop-box.clientHeight<80;
+    $('#ttl').textContent=(cur==='admin'?'👑 ':'')+j.with.name;$('#compose').hidden=!j.canSend;
+    const html=`<div id="msgs">${j.messages.length?j.messages.map(m=>`<div class="m ${m.from===cur?'':'me'} ${m.bc?'bc':''}">${m.bc?'📢 ':''}${esc(m.text)}<small>${ago(m.at)}</small></div>`).join(''):'<p class="muted">'+(cur==='admin'?'만들고 싶은 게임을 관리자에게 말해 보세요! 예: "점프하는 게임 만들어 주세요"':'첫 메시지를 보내 보세요')+'</p>'}</div>
+      ${cur!=='admin'?'<p style="text-align:center"><button class="alt" onclick="blk()">🚫 차단하기</button></p>':''}`;
+    if(first||html!==window._last){window._last=html;$('#main').innerHTML=html;if(first||atBottom)$('#main').scrollTop=$('#main').scrollHeight}
+  }catch(e){$('#main').textContent=e.message}}
+async function send(){const t=$('#txt').value.trim();if(!t||!cur)return;$('#txt').value='';try{await call('POST','/t/'+cur,{text:t});await refresh(true)}catch(e){alert(e.message)}}
+async function blk(){if(confirm('이 사람을 차단할까요? 친구에서도 삭제돼요.')){await call('POST','/block/'+cur,{});home()}}
+home();
+</script></body></html>

@@ -33,6 +33,7 @@ async function loadState() {
   }
   if (!db.projects.default) newProject('default', 'default');
   if (!db.projects.studio) newProject('studio', 'studio'); // accounts of people who upload games
+  db.chat = { codes: {}, friends: {}, reqs: [], msgs: {}, blocks: {}, read: {}, bc: [], ...(db.chat || {}) };
   if (process.env.ADMIN_KEY) db.adminKey = process.env.ADMIN_KEY;
   save();
 }
@@ -230,9 +231,97 @@ async function adminGames(req, res, p, P) { // admin only: list / upload / delet
   }
   json(res, 404, { error: 'not found' });
 }
+
+// ---------- chat: direct messages. Everyone is friends with the admin ('admin'); users befriend each other by friend code + accept ----------
+const SU = uid => db.projects.studio.users[uid];
+const tkey = (a, b) => [a, b].sort().join('|');
+const nameOf = id => id === 'admin' ? '관리자' : (SU(id)?.name || '?');
+const myCode = uid => db.chat.codes[uid] || (db.chat.codes[uid] = (() => { let c; do c = crypto.randomBytes(3).toString('hex').toUpperCase(); while (Object.values(db.chat.codes).includes(c)); return c; })());
+const areFriends = (a, b) => a === 'admin' || b === 'admin' || (db.chat.friends[a] || []).includes(b);
+const isBlocked = (a, b) => (db.chat.blocks[a] || []).includes(b) || (db.chat.blocks[b] || []).includes(a);
+function thread(me, other) { // me/other are uids or 'admin'; the admin thread also shows broadcasts (announcements)
+  let list = db.chat.msgs[tkey(me, other)] || [];
+  if (me === 'admin' || other === 'admin') {
+    const joined = SU(me === 'admin' ? other : me)?.created || 0;
+    list = [...list, ...db.chat.bc.filter(b => b.at >= joined).map(b => ({ from: 'admin', text: b.text, at: b.at, bc: true }))].sort((a, z) => a.at - z.at);
+  }
+  return list;
+}
+const unread = (me, other) => thread(me, other).filter(m => m.from === other && m.at > ((db.chat.read[me] || {})[other] || 0)).length;
+const markRead = (me, other) => { (db.chat.read[me] ||= {})[other] = Date.now(); save(); };
+function post(from, to, text) {
+  const k = tkey(from, to), l = db.chat.msgs[k] ||= []; l.push({ from, text, at: Date.now() }); if (l.length > 200) l.splice(0, l.length - 200); save();
+}
+const clean = (t, max) => String(t || '').replace(/\s+/g, ' ').trim().slice(0, max);
+async function chat(req, res, p, user, ip) { // /api/studio/chat/...
+  if (!user) return json(res, 401, { error: '로그인이 필요해요' });
+  const me = user.uid, b = req.method === 'GET' ? {} : await body(req, 4e4); if (!b || b.__tooBig) return json(res, 400, { error: 'invalid json' });
+  const other = p[4];
+  if (p[3] === 'inbox') {
+    const ids = ['admin', ...(db.chat.friends[me] || [])].filter(id => id === 'admin' || SU(id));
+    const th = ids.map(id => { const l = thread(me, id), last = l[l.length - 1]; return { id, name: nameOf(id), last: last ? last.text.slice(0, 40) : '', at: last?.at || 0, unread: unread(me, id) }; })
+      .sort((a, z) => (a.id === 'admin' ? -1 : z.id === 'admin' ? 1 : z.at - a.at));
+    const reqs = db.chat.reqs.filter(r => r.to === me && SU(r.from)).map(r => ({ id: r.from, name: nameOf(r.from) }));
+    return json(res, 200, { threads: th, requests: reqs, code: myCode(me), unread: th.reduce((n, t) => n + t.unread, 0) });
+  }
+  if (p[3] === 't' && other) {
+    if (other !== 'admin' && !SU(other)) return json(res, 404, { error: 'not found' });
+    if (req.method === 'GET') { markRead(me, other); return json(res, 200, { with: { id: other, name: nameOf(other) }, canSend: !isBlocked(me, other) && areFriends(me, other), messages: thread(me, other).slice(-100) }); }
+    if (req.method === 'POST') {
+      if (!areFriends(me, other) || isBlocked(me, other)) return json(res, 403, { error: '보낼 수 없어요' });
+      const text = clean(b.text, 300); if (!text) return json(res, 400, { error: '내용을 써 주세요' });
+      if (limited('msg:' + me, 20)) return json(res, 429, { error: '너무 빨라요. 잠시 후에 다시 보내 주세요' });
+      post(me, other, text); return json(res, 201, { ok: true });
+    }
+  }
+  if (p[3] === 'friends' && !other && req.method === 'POST') { // add by friend code
+    if (limited('fr:' + me, 10, 3600000)) return json(res, 429, { error: '잠시 후에 다시 해 주세요' });
+    const code = String(b.code || '').trim().toUpperCase(), target = Object.keys(db.chat.codes).find(u => db.chat.codes[u] === code);
+    if (!target || !SU(target) || target === me || isBlocked(me, target)) return json(res, 404, { error: '그 코드를 찾을 수 없어요' });
+    if (areFriends(me, target)) return json(res, 200, { ok: true, name: nameOf(target), already: true });
+    const back = db.chat.reqs.findIndex(r => r.from === target && r.to === me);
+    if (back >= 0) { db.chat.reqs.splice(back, 1); (db.chat.friends[me] ||= []).push(target); (db.chat.friends[target] ||= []).push(me); save(); return json(res, 200, { ok: true, name: nameOf(target), accepted: true }); }
+    if (!db.chat.reqs.some(r => r.from === me && r.to === target)) { db.chat.reqs.push({ from: me, to: target, at: Date.now() }); save(); }
+    return json(res, 200, { ok: true, name: nameOf(target), sent: true });
+  }
+  if (p[3] === 'friends' && other && p[5] && req.method === 'POST') { // accept / decline
+    const i = db.chat.reqs.findIndex(r => r.from === other && r.to === me); if (i < 0) return json(res, 404, { error: 'not found' });
+    db.chat.reqs.splice(i, 1);
+    if (p[5] === 'accept') { (db.chat.friends[me] ||= []).push(other); (db.chat.friends[other] ||= []).push(me); }
+    save(); return json(res, 200, { ok: true });
+  }
+  if (p[3] === 'friends' && other && req.method === 'DELETE') {
+    for (const [a, z] of [[me, other], [other, me]]) db.chat.friends[a] = (db.chat.friends[a] || []).filter(x => x !== z);
+    save(); return json(res, 200, { ok: true });
+  }
+  if (p[3] === 'block' && other && req.method === 'POST') {
+    if (other === 'admin') return json(res, 400, { error: '관리자는 차단할 수 없어요' });
+    const bl = db.chat.blocks[me] ||= []; if (!bl.includes(other)) bl.push(other);
+    for (const [a, z] of [[me, other], [other, me]]) db.chat.friends[a] = (db.chat.friends[a] || []).filter(x => x !== z);
+    save(); return json(res, 200, { ok: true });
+  }
+  json(res, 404, { error: 'not found' });
+}
+async function adminChat(req, res, p) { // /api/admin/chat/... (admin key)
+  const b = req.method === 'GET' ? {} : await body(req, 4e4); if (!b || b.__tooBig) return json(res, 400, { error: 'invalid json' });
+  if (p[3] === 'threads' && req.method === 'GET') {
+    const users = Object.values(db.projects.studio.users), withMsgs = users.map(u => { const l = thread('admin', u.id).filter(m => !m.bc), last = l[l.length - 1]; return { id: u.id, name: u.name, last: last ? (last.from === 'admin' ? '나: ' : '') + last.text.slice(0, 40) : '', at: last?.at || 0, unread: unread('admin', u.id) }; });
+    return json(res, 200, { users: users.length, threads: withMsgs.filter(t => t.at).sort((a, z) => z.at - a.at), unread: withMsgs.reduce((n, t) => n + t.unread, 0) });
+  }
+  if (p[3] === 't' && p[4] && SU(p[4])) {
+    if (req.method === 'GET') { markRead('admin', p[4]); return json(res, 200, { with: { id: p[4], name: nameOf(p[4]) }, messages: thread('admin', p[4]).filter(m => !m.bc).slice(-100) }); }
+    if (req.method === 'POST') { const text = clean(b.text, 1000); if (!text) return json(res, 400, { error: '내용을 써 주세요' }); post('admin', p[4], text); return json(res, 201, { ok: true }); }
+  }
+  if (p[3] === 'broadcast' && req.method === 'POST') { // announcement / ad to everyone (shown in each person's "관리자" chat)
+    const text = clean(b.text, 500); if (!text) return json(res, 400, { error: '내용을 써 주세요' });
+    db.chat.bc.push({ id: crypto.randomUUID(), text, at: Date.now() }); if (db.chat.bc.length > 50) db.chat.bc.shift(); save(); return json(res, 201, { ok: true });
+  }
+  json(res, 404, { error: 'not found' });
+}
 // ---------- studio: anyone can sign up and publish games (always sandboxed, own project per game) ----------
 async function studio(req, res, p, admin, ip) {
   const SP = db.projects.studio, user = verify((req.headers.authorization || '').replace('Bearer ', ''), SP);
+  if (p[2] === 'chat') return chat(req, res, p, user, ip);
   const live = () => Object.values(db.projects).flatMap(P => Object.values(P.games || {})).filter(g => g.listed && !g.hidden);
   if (p[2] === 'games' && !p[3] && req.method === 'GET') return json(res, 200, live().sort((a, z) => z.created - a.created).map(gameInfo));
   if (p[2] === 'mine' && req.method === 'GET') {
@@ -293,6 +382,7 @@ const server = http.createServer(async (req, res) => {
     if (p[2] === 'auth') { p.splice(1, 1); forced = db.projects.studio; } // /api/studio/auth/* = normal auth, on the studio project
     else return studio(req, res, p, admin, ip).catch(e => { console.error(e); res.headersSent || json(res, 500, { error: 'server error' }); });
   }
+  if (p[1] === 'admin' && p[2] === 'chat') return admin ? adminChat(req, res, p).catch(e => { console.error(e); res.headersSent || json(res, 500, { error: 'server error' }); }) : json(res, 401, { error: 'admin key required' });
   if (p[1] === 'admin' && p[2] === 'allgames') { // every game on the server (admin only): list, hide/show, delete
     if (!admin) return json(res, 401, { error: 'admin key required' });
     const all = () => Object.values(db.projects).flatMap(P => Object.values(P.games || {}));

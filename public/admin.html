@@ -24,6 +24,10 @@ a{color:#80cbc4}.muted{color:#8a90b0}
 <input id="gname" placeholder="게임 이름" style="width:100%;margin:4px 0">
 <input id="gfiles" type="file" multiple accept=".html,.js,.css,.json,.png,.jpg,.jpeg,.gif,.webp,.svg,.mp3,.ogg,.wav,.woff2,.txt" style="width:100%;margin:4px 0">
 <label class="muted" style="display:block;margin:6px 0"><input type="checkbox" id="gtrust" checked style="width:auto"> 내가 직접 만든 게임이에요 (로그인·저장이 유지돼요)</label><label class="muted" style="display:block;margin:6px 0"><input type="checkbox" id="glist2" checked style="width:auto"> 첫 화면 게임 목록에도 보이기</label><button onclick="upGame()" style="width:100%;margin:4px 0">올리기</button><div id="gmsg" class="muted"></div><div id="glist"></div></div>
+<div class="card" id="chatcard" hidden style="margin:0 0 14px"><h3>💬 채팅 <span class="muted" id="chn"></span></h3>
+<div id="chview"><div id="chlist"></div>
+<div style="margin-top:10px"><b>📢 모두에게 공지·광고</b><div style="display:flex;gap:8px;margin-top:6px"><input id="bctext" placeholder="모든 사람의 '관리자' 채팅에 보여요" maxlength="500" style="flex:1;min-width:0"><button onclick="bcast()">보내기</button></div><div id="bcm" class="muted"></div></div></div>
+<div id="chthread" hidden><button onclick="closeTh()">← 목록</button> <b id="cwho"></b><div id="cmsgs" style="margin:10px 0;display:flex;flex-direction:column;gap:6px;max-height:300px;overflow:auto"></div><div style="display:flex;gap:8px"><input id="creply" placeholder="답장" maxlength="1000" style="flex:1;min-width:0" onkeydown="if(event.key==='Enter')reply()"><button onclick="reply()">보내기</button></div></div></div>
 <div class="card" id="modcard" hidden style="margin:0 0 14px"><h3>🛡 모든 게임 관리 <span class="muted" id="modn"></span></h3><div id="modlist"></div></div>
 <div id="out" class="grid"></div>
 </main>
@@ -45,7 +49,7 @@ async function load(){
    <td><select onchange="rule('${esc(c)}','write',this.value)">${opts.replace(`<option>${o.rules[c].write}`,`<option selected>${o.rules[c].write}`)}</select></td></tr>`).join('')}</table>
    <p class="muted">public=누구나 · auth=로그인 · owner=작성자만 · none=차단</p></div>
   <div class="card" style="grid-column:1/-1"><h3 id="dt">데이터 보기</h3><pre id="dv">컬렉션이나 리더보드를 클릭하세요</pre></div>`;
-  window.__o=o;loadGames();loadMod()}catch(e){$('#msg').textContent='오류: '+e.message}}
+  window.__o=o;loadGames();loadMod();loadChat()}catch(e){$('#msg').textContent='오류: '+e.message}}
 
 const b64=f=>new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result.split(',')[1]);fr.readAsDataURL(f)});
 async function upGame(){
@@ -59,6 +63,15 @@ async function upGame(){
 async function loadGames(){
   const gs=await api('/admin/games');$('#gcard').hidden=false;
   $('#glist').innerHTML=gs.length?'<table>'+gs.map(g=>`<tr><td><a href="/g/${esc(g.slug)}/" target="_blank">${esc(g.name)}</a><br><span class="muted">/g/${esc(g.slug)}/ · ${g.files}개 · ${(g.size/1024).toFixed(0)}KB</span></td><td><button onclick="delGame('${esc(g.slug)}')" style="background:#c62828">삭제</button></td></tr>`).join('')+'</table>':'<p class="muted">아직 올린 게임이 없어요.</p>'}
+let cth=null;
+async function loadChat(){const j=await api('/admin/chat/threads');$('#chatcard').hidden=false;$('#chn').textContent='(가입한 사람 '+j.users+'명'+(j.unread?' · 안 읽음 '+j.unread:'')+')';
+  $('#chlist').innerHTML=j.threads.length?'<table>'+j.threads.map(t=>`<tr onclick="openTh('${t.id}')" style="cursor:pointer"><td><b>${esc(t.name)}</b><br><span class="muted">${esc(t.last)}</span></td><td>${t.unread?'<span style="background:#e53935;border-radius:10px;padding:2px 8px">'+t.unread+'</span>':''}</td></tr>`).join('')+'</table>':'<p class="muted">아직 온 메시지가 없어요.</p>'}
+async function openTh(id){cth=id;$('#chview').hidden=true;$('#chthread').hidden=false;await drawTh();loadChat()}
+async function drawTh(){const j=await api('/admin/chat/t/'+cth);$('#cwho').textContent=j.with.name;$('#cmsgs').innerHTML=j.messages.map(m=>`<div style="max-width:85%;padding:7px 11px;border-radius:12px;word-break:break-word;background:${m.from==='admin'?'#3949ab':'#252b4d'};align-self:${m.from==='admin'?'flex-end':'flex-start'}">${esc(m.text)}</div>`).join('')||'<p class="muted">없음</p>';$('#cmsgs').scrollTop=1e9}
+function closeTh(){cth=null;$('#chview').hidden=false;$('#chthread').hidden=true;loadChat()}
+async function reply(){const t=$('#creply').value.trim();if(!t)return;$('#creply').value='';await api('/admin/chat/t/'+cth,{method:'POST',body:JSON.stringify({text:t})});drawTh()}
+async function bcast(){const t=$('#bctext').value.trim();if(!t)return;if(!confirm('모든 사람에게 공지를 보낼까요?'))return;await api('/admin/chat/broadcast',{method:'POST',body:JSON.stringify({text:t})});$('#bctext').value='';$('#bcm').textContent='✅ 보냈어요'}
+setInterval(()=>{if(!$('#chatcard').hidden&&document.visibilityState==='visible'){cth?drawTh():loadChat()}},5000);
 async function loadMod(){
   const gs=await api('/admin/allgames');$('#modcard').hidden=false;$('#modn').textContent='('+gs.length+')';
   $('#modlist').innerHTML=gs.length?'<table>'+gs.map(g=>`<tr><td><a href="/g/${esc(g.slug)}/" target="_blank">${esc(g.name)}</a> ${g.hidden?'<b style="color:#ef5350">숨김</b>':''}<br><span class="muted">${esc(g.slug)} · ${esc(g.by||'-')} · ${(g.size/1024).toFixed(0)}KB · 신고 ${g.reports}${g.listed?' · 공개':''}</span></td><td style="white-space:nowrap"><button onclick="modAct('${esc(g.slug)}','${g.hidden?'show':'hide'}')">${g.hidden?'복구':'숨김'}</button> <button onclick="modDel('${esc(g.slug)}')" style="background:#c62828">삭제</button></td></tr>`).join('')+'</table>':'<p class="muted">게임이 없어요.</p>'}
