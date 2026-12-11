@@ -121,6 +121,7 @@ server.listen(0, async () => {
   assert.equal((await ch('POST', '/t/admin', { text: '피하기 게임 만들어 주세요' }, c1.token))[0], 201, 'dm the admin');
   const adm2 = (m, p, b) => fetch(base + '/api/admin/chat' + p, { method: m, headers: { 'content-type': 'application/json', 'x-admin-key': 'k' }, body: b && JSON.stringify(b) }).then(async r => [r.status, await r.json()]);
   const th = (await adm2('GET', '/threads'))[1]; assert.ok(th.threads[0].unread === 1 && th.threads[0].last.includes('피하기'), 'admin sees unread');
+  assert.ok(th.threads.length >= 2, 'admin list includes users who have not written yet (admin can message first)');
   await adm2('POST', '/t/' + th.threads[0].id, { text: '좋아! 만들어 줄게' });
   assert.equal((await ch('GET', '/inbox', null, c1.token))[1].unread, 1, 'user sees admin reply as unread');
   assert.ok((await ch('GET', '/t/admin', null, c1.token))[1].messages.some(m => m.from === 'admin' && m.text.includes('만들어')), 'reply delivered');

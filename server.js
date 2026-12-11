@@ -306,7 +306,7 @@ async function adminChat(req, res, p) { // /api/admin/chat/... (admin key)
   const b = req.method === 'GET' ? {} : await body(req, 4e4); if (!b || b.__tooBig) return json(res, 400, { error: 'invalid json' });
   if (p[3] === 'threads' && req.method === 'GET') {
     const users = Object.values(db.projects.studio.users), withMsgs = users.map(u => { const l = thread('admin', u.id).filter(m => !m.bc), last = l[l.length - 1]; return { id: u.id, name: u.name, last: last ? (last.from === 'admin' ? '나: ' : '') + last.text.slice(0, 40) : '', at: last?.at || 0, unread: unread('admin', u.id) }; });
-    return json(res, 200, { users: users.length, threads: withMsgs.filter(t => t.at).sort((a, z) => z.at - a.at), unread: withMsgs.reduce((n, t) => n + t.unread, 0) });
+    return json(res, 200, { users: users.length, threads: withMsgs.sort((a, z) => (z.at - a.at) || a.name.localeCompare(z.name)), unread: withMsgs.reduce((n, t) => n + t.unread, 0) });
   }
   if (p[3] === 't' && p[4] && SU(p[4])) {
     if (req.method === 'GET') { markRead('admin', p[4]); return json(res, 200, { with: { id: p[4], name: nameOf(p[4]) }, messages: thread('admin', p[4]).filter(m => !m.bc).slice(-100) }); }
