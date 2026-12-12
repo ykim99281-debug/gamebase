@@ -24,7 +24,7 @@ table{width:100%;border-collapse:collapse}td{padding:8px 4px;border-bottom:1px s
 <div class="rule muted">⚠️ 실제 이름·전화번호·주소·학교 같은 <b>개인정보는 넣지 마세요.</b> 닉네임과 가짜 이메일을 써요.</div></div>
 
 <div id="app" hidden>
-<div class="card" id="profile"><h3>🏅 내 정보 <span class="muted" id="pname"></span></h3><div id="pstat" class="muted">불러오는 중…</div><div id="pbadges" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px"></div></div>
+<div class="card" id="profile"><h3>🏅 내 정보 <span class="muted" id="pname"></span></h3><div id="pstat" class="muted">불러오는 중…</div><div id="avBox" style="margin-top:10px"><span class="muted">프로필 그림 고르기:</span><div id="avs" style="display:flex;flex-wrap:wrap;gap:4px;margin-top:4px"></div></div><div id="pbadges" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px"></div></div>
 <details id="helpd" class="card" open><summary style="cursor:pointer;color:#9fa8da;font-weight:bold">💡 처음이에요? 3단계로 시작해요</summary><ol style="margin:8px 0 0;padding-left:20px;line-height:1.7"><li>아래 초록 버튼 <b>✏️ 직접 만들기</b>를 눌러요 (템플릿이 있어요).</li><li>코드를 조금 고치고 <b>미리보기</b>로 해 봐요.</li><li>이름을 정하고 <b>올리기</b>! 첫 화면에 내 게임이 떠요 🎉</li></ol><p class="muted" style="margin:6px 0 0">막히면 💬 채팅에서 관리자에게 물어봐요. <a href="#" onclick="$('#helpd').open=false;localStorage.mkHide=1;return false">닫기</a></p></details>
 <div class="card"><a href="/editor.html" style="display:block;text-align:center;background:#2e7d32;color:#fff;text-decoration:none;border-radius:8px;padding:13px;font-weight:bold">✏️ 파일 없이 여기서 직접 만들기</a><p class="muted" style="margin:8px 0 0">코드를 쓰고 바로 실행해 보고, 버튼 한 번으로 올려요. 예제도 있어요!</p></div>
 <div class="card"><h3>내 게임</h3><div id="mine" class="muted">불러오는 중…</div><div id="tot" class="muted" style="margin-top:8px"></div><button class="ghost" onclick="logout()" style="margin-top:12px">로그아웃</button> <button class="ghost" onclick="bye()" style="margin-top:12px;color:#ef5350">계정 탈퇴</button></div>
@@ -53,7 +53,7 @@ async function show(){
   const on=!!tok;$('#auth').hidden=on;$('#app').hidden=!on;if(!on)return;
   $('#who').textContent='· '+(localStorage.getItem('studio_name')||'');
   prof();
-  try{const gs=await call('GET','/mine');$('#mine').innerHTML=gs.length?'<table>'+gs.map(g=>`<tr><td><a href="/g/${esc(g.slug)}/" target="_blank">${esc(g.name)}</a>${g.hidden?' <b style="color:#ef5350">(숨김)</b>':''}${g.pending?' <b style="color:#ffb74d">(🕑 승인 대기)</b>':''}<br><span class="muted">/g/${esc(g.slug)}/ · ${(g.size/1024).toFixed(0)}KB · ▶ ${g.plays} · ❤️ ${g.likes} · 💬 ${g.comments}</span></td><td style="white-space:nowrap"><a href="/editor.html?edit=${esc(g.slug)}" style="margin-right:8px">✏️ 고치기</a><a href="#" onclick="info('${esc(g.slug)}',${esc(JSON.stringify(g.desc||'')).replace(/'/g,'&#39;')},'${esc(g.cat||'')}');return false" style="margin-right:8px">🏷 정보</a><button class="red" onclick="del('${esc(g.slug)}')">삭제</button></td></tr>`).join('')+'</table>':'아직 올린 게임이 없어요.';$('#tot').textContent=gs.length?`내 게임 전체: ▶ ${gs.reduce((n,g)=>n+g.plays,0)}번 플레이 · ❤️ ${gs.reduce((n,g)=>n+g.likes,0)}개 받았어요`:''}
+  try{const gs=await call('GET','/mine');$('#mine').innerHTML=gs.length?'<table>'+gs.map(g=>`<tr><td><a href="/g/${esc(g.slug)}/" target="_blank">${esc(g.name)}</a>${g.hidden?' <b style="color:#ef5350">(숨김)</b>':''}${g.pending?' <b style="color:#ffb74d">(🕑 승인 대기)</b>':''}<br><span class="muted">/g/${esc(g.slug)}/ · ${(g.size/1024).toFixed(0)}KB · ▶ ${g.plays} · ❤️ ${g.likes} · 💬 ${g.comments}</span><br><span title="최근 7일 플레이" style="letter-spacing:1px">${spark(g.days)}</span> <span class="muted">최근 7일</span></td><td style="white-space:nowrap"><a href="/editor.html?edit=${esc(g.slug)}" style="margin-right:8px">✏️ 고치기</a><a href="#" onclick="info('${esc(g.slug)}',${esc(JSON.stringify(g.desc||'')).replace(/'/g,'&#39;')},'${esc(g.cat||'')}');return false" style="margin-right:8px">🏷 정보</a><button class="red" onclick="del('${esc(g.slug)}')">삭제</button></td></tr>`).join('')+'</table>':'아직 올린 게임이 없어요.';$('#tot').textContent=gs.length?`내 게임 전체: ▶ ${gs.reduce((n,g)=>n+g.plays,0)}번 플레이 · ❤️ ${gs.reduce((n,g)=>n+g.likes,0)}개 받았어요`:''}
   catch(e){if(/로그인/.test(e.message))logout();else $('#mine').textContent=e.message}}
 const b64=f=>new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result.split(',')[1]);fr.readAsDataURL(f)});
 async function up(){
@@ -65,8 +65,12 @@ async function up(){
     const url=location.origin+r.url;$('#umsg').innerHTML='✅ 올라갔어요! <a href="'+esc(url)+'" target="_blank">'+esc(url)+'</a>';show()}
   catch(e){$('#umsg').textContent='❌ '+e.message}}
 async function del(s){if(confirm(s+' 게임을 삭제할까요?')){try{await call('DELETE','/games/'+s);show()}catch(e){alert(e.message)}}}
-async function prof(){try{const p=await call('GET','/profile');$('#pname').textContent='· '+p.name+(p.verified?' ✔':'');
-  $('#pstat').innerHTML=`가입 ${p.days}일째 · 🎮 게임 ${p.games}개 · ▶ ${p.plays}번 플레이 · ❤️ ${p.likes}개 받음 · 💬 댓글 ${p.comments}개 · 🤝 친구 ${p.friends}명<br>🏅 배지 ${p.badges.filter(b=>b.ok).length} / ${p.badges.length}`;
+const spark=d=>{const m=Math.max(1,...d),c='▁▂▃▄▅▆▇█';return d.map(v=>c[Math.min(7,Math.round(v/m*7))]).join('')};
+let AVL=[];
+async function pickAv(e){try{await call('POST','/avatar',{e});prof()}catch(x){alert(x.message)}}
+async function prof(){try{const p=await call('GET','/profile');$('#pname').textContent='· '+(p.avatar||'')+' '+p.name+(p.verified?' ✔':'');
+  if(!AVL.length)AVL=await (await fetch('/api/studio/avatars')).json();$('#avs').innerHTML=AVL.map(e=>`<button onclick="pickAv('${e}')" style="width:38px;height:38px;padding:0;margin:0;font-size:20px;background:${e===p.avatar?'#3949ab':'#1f2440'}">${e}</button>`).join('')+`<button onclick="pickAv('')" style="width:auto;padding:0 10px;margin:0;height:38px;font-size:12px">지우기</button>`;
+  $('#pstat').innerHTML=`가입 ${p.days}일째 · 🎮 게임 ${p.games}개 · ▶ ${p.plays}번 플레이 · ❤️ ${p.likes}개 받음 · 💬 댓글 ${p.comments}개 · 🤝 친구 ${p.friends}명<br>🏅 배지 ${p.badges.filter(b=>b.ok).length} / ${p.badges.length}<br>🔥 연속 출석 ${p.streak}일 (최고 ${p.bestStreak}일) · <a href="/u.html?id=${p.id}">내 공개 프로필 보기</a>`;
   $('#pbadges').innerHTML=p.badges.map(b=>`<span title="${esc(b.d)}" onclick="alert('${esc(b.n)}: ${esc(b.d)}')" style="padding:6px 10px;border-radius:20px;background:${b.ok?'#2e7d32':'#222744'};opacity:${b.ok?1:.5};font-size:13px">${b.ic} ${esc(b.n)}</span>`).join('')}catch(e){}}
 fetch('/api/studio/site').then(r=>r.json()).then(s=>{if(s.invite)$('#code').hidden=false}).catch(()=>{});
 if(localStorage.mkHide)$('#helpd').open=false;

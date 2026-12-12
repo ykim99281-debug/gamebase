@@ -302,6 +302,16 @@ server.listen(0, async () => {
   const urs = (await aj('GET', '/ureports'))[1]; assert.equal(urs.length, 1); assert.equal(urs[0].whoName, 'Fourth'); assert.ok(Array.isArray(urs[0].snap));
   assert.equal((await sj('POST', '/chat/report/admin', { reason: 'rude' }, c5.token))[0], 400, 'cannot report admin');
   await aj('POST', '/ureports/' + urs[0].id + '/done'); assert.equal((await aj('DELETE', '/ureports/' + urs[0].id))[0], 200);
+  // notifications, checkin, avatar, favs, public profile, announce, cats, pick
+  const n0 = (await sj('GET', '/notifs', null, c2.token))[1]; assert.ok(Array.isArray(n0.list) && typeof n0.unread === 'number', 'notifs shape');
+  assert.equal((await sj('POST', '/checkin', {}, c2.token))[1].fresh, true); const ci = (await sj('POST', '/checkin', {}, c2.token))[1]; assert.equal(ci.fresh, false); assert.equal(ci.streak, 1);
+  assert.equal((await sj('POST', '/avatar', { e: '🦊' }, c2.token))[1].avatar, '🦊'); assert.equal((await sj('POST', '/avatar', { e: 'x' }, c2.token))[0], 400, 'only allowed avatars');
+  assert.equal((await sj('POST', '/favs/queued', {}, c2.token))[1].fav, true); assert.deepEqual((await sj('GET', '/favs', null, c2.token))[1], ['queued']); assert.equal((await sj('POST', '/favs/queued', {}, c2.token))[1].fav, false);
+  assert.equal((await sj('GET', '/user/' + apid))[0], 404, 'banned users have no public page'); assert.equal((await sj('GET', '/user/' + c2id))[1].name, '새별명', 'public profile');
+  assert.equal((await sj('GET', '/user/nope'))[0], 404);
+  const mineDays = (await sj('GET', '/mine', null, c2.token))[0]; assert.equal(mineDays, 200);
+  await aj('PUT', '/settings', { cats: ['A', 'B'], pick: 'queued' }); const sit = (await sj('GET', '/site'))[1]; assert.deepEqual(sit.cats, ['A', 'B']); assert.equal(sit.pick, 'queued'); await aj('PUT', '/settings', { cats: [], pick: '' }); assert.equal((await sj('GET', '/site'))[1].cats.length, 6, 'default cats back');
+  const an = await aj('POST', '/chat/announce', { text: '크리에이터 공지', target: 'creators' }); assert.equal(an[0], 201); assert.ok(an[1].sent >= 0); assert.equal((await aj('POST', '/chat/announce', { text: 'x', target: 'bad' }))[0], 400);
   // admin panel: stats + user management
   const st = await (await fetch(base + '/api/admin/stats', { headers: { 'x-admin-key': 'k' } })).json();
   assert.ok(st.users >= 2 && st.games >= 1 && Array.isArray(st.recentUsers), 'dashboard stats');
