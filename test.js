@@ -262,6 +262,18 @@ server.listen(0, async () => {
   assert.equal((await sj('DELETE', '/games/queued/comments/' + cmt.list[0].id, null, c2.token))[0], 200, 'author deletes');
   assert.equal((await sj('POST', '/name', { name: '새별명' }, c2.token))[1].name, '새별명');
   assert.equal((await sj('POST', '/name', { name: '' }, c2.token))[0], 400);
+  // password change, mute, info edit, account delete
+  assert.equal((await sj('POST', '/password', { old: 'wrong', new: 'newsecret1' }, c2.token))[0], 403);
+  assert.equal((await sj('POST', '/password', { old: 'secret1', new: '123' }, c2.token))[0], 400);
+  assert.equal((await sj('POST', '/password', { old: 'secret1', new: 'newsecret1' }, c2.token))[0], 200);
+  assert.equal((await sj('POST', '/auth/login', { email: 'c2@x.com', password: 'newsecret1' }))[0], 200, 'new password works');
+  assert.equal((await sj('POST', '/games/queued/info', { desc: 'x' }, c2.token))[0], 403, 'only owner edits info');
+  assert.equal((await aj('POST', '/studio/users/' + c2id + '/mute'))[1].muted, true);
+  assert.equal((await sj('POST', '/games/queued/comments', { text: '안녕' }, c2.token))[0], 403, 'muted cannot comment');
+  await aj('POST', '/studio/users/' + c2id + '/unmute'); assert.equal((await sj('POST', '/games/queued/comments', { text: '안녕' }, c2.token))[0], 201);
+  await aj('PUT', '/settings', { reportLimit: 1 }); assert.equal((await aj('GET', '/settings'))[1].reportLimit, 1); await aj('PUT', '/settings', { reportLimit: 3 });
+  assert.equal((await sj('DELETE', '/account', { password: 'bad' }, c3.token))[0], 403);
+  assert.equal((await sj('DELETE', '/account', { password: 'secret1' }, c3.token))[0], 200); assert.equal((await sj('GET', '/liked', null, c3.token))[0], 200);
   // admin panel: stats + user management
   const st = await (await fetch(base + '/api/admin/stats', { headers: { 'x-admin-key': 'k' } })).json();
   assert.ok(st.users >= 2 && st.games >= 1 && Array.isArray(st.recentUsers), 'dashboard stats');

@@ -33,7 +33,7 @@ async function loadState() {
   }
   if (!db.projects.default) newProject('default', 'default');
   if (!db.projects.studio) newProject('studio', 'studio'); // accounts of people who upload games
-  db.settings = { signupOpen: true, uploadOpen: true, banner: '', maintenance: false, maintMsg: '', maxUserGames: 3, maxUserGameMB: 6, maxChatFileMB: 3, badWords: [], blockedIps: [], requireApproval: false, commentsOpen: true, welcomeMsg: '', quickReplies: [], msgPerMin: 20, uploadsPerHour: 10, ipRate: 300, ...(db.settings || {}) };
+  db.settings = { signupOpen: true, uploadOpen: true, banner: '', maintenance: false, maintMsg: '', maxUserGames: 3, maxUserGameMB: 6, maxChatFileMB: 3, badWords: [], blockedIps: [], requireApproval: false, commentsOpen: true, reportLimit: 3, welcomeMsg: '', quickReplies: [], msgPerMin: 20, uploadsPerHour: 10, ipRate: 300, ...(db.settings || {}) };
   db.log = db.log || []; db.stats = db.stats || {}; db.events = db.events || []; db.comments = db.comments || {};
   db.chat = { codes: {}, friends: {}, reqs: [], msgs: {}, blocks: {}, read: {}, bc: [], ...(db.chat || {}) };
   db.chat.files = db.chat.files || {};
@@ -310,6 +310,7 @@ async function chat(req, res, p, user, ip) { // /api/studio/chat/...
     if (other !== 'admin' && !SU(other)) return json(res, 404, { error: 'not found' });
     if (!areFriends(me, other) || isBlocked(me, other)) return json(res, 403, { error: '보낼 수 없어요' });
     if (limited('cfile:' + me, 10, 3600000)) return json(res, 429, { error: '파일은 1시간에 10개까지 보낼 수 있어요' });
+    if (SU(me).muted) return json(res, 403, { error: '지금은 채팅을 쓸 수 없어요' });
     return sendChatFile(res, me, other, b, db.settings.maxChatFileMB);
   }
   if (p[3] === 't' && other) {
@@ -318,6 +319,7 @@ async function chat(req, res, p, user, ip) { // /api/studio/chat/...
     if (req.method === 'POST') {
       if (!areFriends(me, other) || isBlocked(me, other)) return json(res, 403, { error: '보낼 수 없어요' });
       const text = clean(b.text, 300); if (!text) return json(res, 400, { error: '내용을 써 주세요' });
+      if (SU(me).muted && other !== 'admin') return json(res, 403, { error: '지금은 다른 친구에게 채팅을 쓸 수 없어요. 관리자에게는 보낼 수 있어요' });
       if (hasBad(text)) return json(res, 400, { error: '쓸 수 없는 말이 들어 있어요. 바꿔서 다시 보내 주세요' });
       if (limited('msg:' + me, db.settings.msgPerMin)) return json(res, 429, { error: '너무 빨라요. 잠시 후에 다시 보내 주세요' });
       post(me, other, text); return json(res, 201, { ok: true });
@@ -402,6 +404,7 @@ async function studio(req, res, p, admin, ip) {
     if (!user) return json(res, 401, { error: '로그인이 필요해요' });
     if (req.method === 'POST') {
       if (!db.settings.commentsOpen) return json(res, 403, { error: '지금은 댓글을 쉬고 있어요' });
+      if (SU(user.uid).muted) return json(res, 403, { error: '지금은 댓글을 쓸 수 없어요' });
       if (limited('cm:' + user.uid, 5, 60000)) return json(res, 429, { error: '너무 빨라요. 조금만 쉬었다가 써 주세요' });
       const b = await body(req, 5e3), t = clean(b && b.text, 100); if (!t) return json(res, 400, { error: '내용을 써 주세요' });
       if (hasBad(t)) return json(res, 400, { error: '쓸 수 없는 말이 들어 있어요' });
@@ -417,6 +420,27 @@ async function studio(req, res, p, admin, ip) {
     save(); return json(res, 200, { liked: i < 0, likes: g.likes.length });
   }
   if (p[2] === 'liked' && req.method === 'GET') return json(res, 200, user ? live().filter(g => (g.likes || []).includes(user.uid)).map(g => g.slug) : []);
+  if (p[2] === 'password' && req.method === 'POST') {
+    if (!user) return json(res, 401, { error: '로그인이 필요해요' });
+    if (limited('pw:' + user.uid, 5, 600000)) return json(res, 429, { error: '잠시 후에 다시 해 주세요' });
+    const b = await body(req, 2e3), su = SU(user.uid); if (!b || (await hash(String(b.old || ''), su.salt)) !== su.pw) return json(res, 403, { error: '지금 비밀번호가 틀렸어요' });
+    if (String(b.new || '').length < 6) return json(res, 400, { error: '새 비밀번호는 6글자 이상이에요' });
+    su.salt = crypto.randomBytes(16).toString('hex'); su.pw = await hash(String(b.new), su.salt); save(); return json(res, 200, { ok: true });
+  }
+  if (p[2] === 'account' && req.method === 'DELETE') {
+    if (!user) return json(res, 401, { error: '로그인이 필요해요' });
+    if (limited('pw:' + user.uid, 5, 600000)) return json(res, 429, { error: '잠시 후에 다시 해 주세요' });
+    const b = await body(req, 2e3), su = SU(user.uid); if (!b || (await hash(String(b.password || ''), su.salt)) !== su.pw) return json(res, 403, { error: '비밀번호가 틀렸어요' });
+    await removeUser(user.uid); return json(res, 200, { ok: true });
+  }
+  if (p[2] === 'games' && p[3] && p[4] === 'info' && req.method === 'POST') {
+    const [, g] = findGame(p[3]); if (!g) return json(res, 404, { error: 'not found' });
+    if (!user || g.owner !== user.uid) return json(res, 403, { error: 'forbidden' });
+    const b = await body(req, 5e3); if (!b) return json(res, 400, { error: 'invalid json' });
+    if (hasBad(b.desc) || hasBad(b.name)) return json(res, 400, { error: '쓸 수 없는 말이 들어 있어요' });
+    if ('name' in b) { const n = clean(b.name, 40); if (n) g.name = n; } if ('desc' in b) g.desc = clean(b.desc, 120); if ('cat' in b) g.cat = CATS.includes(b.cat) ? b.cat : '';
+    save(); return json(res, 200, gameInfo(g));
+  }
   if (p[2] === 'name' && req.method === 'POST') {
     if (!user) return json(res, 401, { error: '로그인이 필요해요' });
     const b = await body(req, 2e3), n = clean(b && b.name, 12); if (n.length < 1) return json(res, 400, { error: '별명을 써 주세요' });
@@ -441,7 +465,7 @@ async function studio(req, res, p, admin, ip) {
     const who = crypto.createHash('sha1').update(ip).digest('hex').slice(0, 8);
     if (!(g.reports = g.reports || []).includes(who)) g.reports.push(who);
     logEv('report', `${g.name} (${g.slug}) 신고 ${g.reports.length}번째`);
-    if (g.reports.length >= 3) { g.hidden = true; logEv('hide', `${g.name} 자동 숨김 (신고 3번)`); } // hidden until the admin looks at it
+    if (g.reports.length >= (db.settings.reportLimit || 3)) { g.hidden = true; logEv('hide', `${g.name} 자동 숨김 (신고 ${g.reports.length}번)`); } // hidden until the admin looks at it
     save(); return json(res, 200, { ok: true });
   }
   if (p[2] === 'games' && req.method === 'POST' && !p[3]) {
@@ -507,7 +531,7 @@ const server = http.createServer(async (req, res) => {
       if ('maintenance' in nb && !!nb.maintenance !== db.settings.maintenance) { db.settings.maintenance = !!nb.maintenance; logEv('admin', '점검 모드 ' + (db.settings.maintenance ? '켬' : '끔')); }
       if ('maintMsg' in nb) db.settings.maintMsg = clean(nb.maintMsg, 200);
       const num = (k, lo, hi) => { if (k in nb) { const v = Math.round(+nb[k]); if (v >= lo && v <= hi) db.settings[k] = v; } };
-      num('maxChatFileMB', 1, 10); num('maxUserGames', 1, 20); num('maxUserGameMB', 1, 20); num('msgPerMin', 5, 120); num('uploadsPerHour', 1, 60); num('ipRate', 60, 3000);
+      num('maxChatFileMB', 1, 10); num('maxUserGames', 1, 20); num('maxUserGameMB', 1, 20); num('msgPerMin', 5, 120); num('uploadsPerHour', 1, 60); num('ipRate', 60, 3000); num('reportLimit', 1, 20);
       const list = (k, n, len) => { if (k in nb) { const arr = (Array.isArray(nb[k]) ? nb[k] : String(nb[k]).split(/[\n,]+/)).map(x => clean(x, len)).filter(Boolean); db.settings[k] = [...new Set(arr)].slice(0, n); } };
       list('badWords', 100, 20); list('quickReplies', 10, 200);
       if ('blockedIps' in nb) { const ips = [...new Set((Array.isArray(nb.blockedIps) ? nb.blockedIps : String(nb.blockedIps).split(/[\s,]+/)).map(x => x.trim()).filter(Boolean))].slice(0, 50); if (ips.includes(ipOf(req))) return json(res, 400, { error: '지금 쓰고 있는 내 IP는 막을 수 없어요' }); db.settings.blockedIps = ips; }
@@ -602,7 +626,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && !p[4]) return json(res, 200, Object.values(db.projects.studio.users).sort((a, z) => z.created - a.created)
       .map(u => ({ id: u.id, name: u.name, email: u.email, created: u.created, banned: !!u.banned, games: games.filter(g => g.owner === u.id).length, friends: (db.chat.friends[u.id] || []).length })));
     const tu = db.projects.studio.users[p[4]];
-    if (req.method === 'GET' && tu && !p[5]) return json(res, 200, { id: tu.id, name: tu.name, email: tu.email, created: tu.created, last: tu.last || 0, banned: !!tu.banned, note: tu.note || '', warns: tu.warns || [],
+    if (req.method === 'GET' && tu && !p[5]) return json(res, 200, { id: tu.id, name: tu.name, email: tu.email, created: tu.created, last: tu.last || 0, banned: !!tu.banned, muted: !!tu.muted, note: tu.note || '', warns: tu.warns || [],
       friends: (db.chat.friends[tu.id] || []).length, msgs: (db.chat.msgs[tkey('admin', tu.id)] || []).length, games: games.filter(g => g.owner === tu.id).map(g => ({ ...gameInfo(g), hidden: !!g.hidden, reports: (g.reports || []).length })) });
     if (req.method === 'POST' && tu && p[5] === 'note') { const b3 = await body(req, 1e4); tu.note = clean(b3?.note, 300); save(); return json(res, 200, { ok: true }); }
     if (req.method === 'POST' && tu && (p[5] === 'warn' || p[5] === 'unwarn')) {
@@ -612,6 +636,7 @@ const server = http.createServer(async (req, res) => {
       if (tu.warns.length >= 3) { tu.banned = true; logEv('admin', `${tu.name} 경고 3번으로 자동 정지`); }
       save(); return json(res, 200, { warns: tu.warns.length, banned: !!tu.banned });
     }
+    if (req.method === 'POST' && tu && (p[5] === 'mute' || p[5] === 'unmute')) { tu.muted = p[5] === 'mute'; logEv('admin', `${tu.name} ${tu.muted ? '채팅·댓글 금지' : '금지 해제'}`); save(); return json(res, 200, { muted: !!tu.muted }); }
     if (req.method === 'POST' && tu && (p[5] === 'ban' || p[5] === 'unban')) { tu.banned = p[5] === 'ban'; logEv('admin', `${tu.name} 계정 ${tu.banned ? '정지' : '정지 해제'}`); return json(res, 200, { ok: true }); }
     if (req.method === 'POST' && tu && p[5] === 'password') { // temporary password for someone who forgot theirs (shown once)
       const tmp = crypto.randomBytes(4).toString('hex'); tu.salt = crypto.randomBytes(16).toString('hex'); tu.pw = await hash(tmp, tu.salt); logEv('admin', `${tu.name} 임시 비밀번호 발급`); return json(res, 200, { password: tmp });

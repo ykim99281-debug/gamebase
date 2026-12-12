@@ -30,7 +30,8 @@ table{width:100%;border-collapse:collapse}td{padding:8px 4px;border-bottom:1px s
 <button onclick="up()">올리기</button><div id="umsg" class="muted"></div>
 <div class="rule muted">• 게임은 <b>3개</b>까지, 합쳐서 <b>6MB</b> 이하<br>• 시작 파일은 <code>index.html</code> (html 파일이 하나뿐이면 자동)<br>• 내가 만든 게임만 올려요. 나쁜 내용은 신고되면 숨겨지거나 지워져요.<br>• 게임 안에서 <code>gb</code>로 로그인·랭킹·실시간 방 기능을 쓸 수 있어요.</div></div>
 <div class="card"><h3>내 별명 바꾸기</h3><input id="nick" maxlength="12" placeholder="새 별명 (12자까지)"><button onclick="nick()">바꾸기</button><div id="nmsg" class="muted"></div></div>
-<div class="card"><h3>내 게임</h3><div id="mine" class="muted">불러오는 중…</div><button class="ghost" onclick="logout()" style="margin-top:12px">로그아웃</button></div>
+<div class="card"><h3>🔑 비밀번호 바꾸기</h3><input id="pwo" type="password" placeholder="지금 비밀번호"><input id="pwn" type="password" placeholder="새 비밀번호 (6글자 이상)"><button onclick="chpw()">바꾸기</button><div id="pmsg" class="muted"></div></div>
+<div class="card"><h3>내 게임</h3><div id="mine" class="muted">불러오는 중…</div><div id="tot" class="muted" style="margin-top:8px"></div><button class="ghost" onclick="logout()" style="margin-top:12px">로그아웃</button> <button class="ghost" onclick="bye()" style="margin-top:12px;color:#ef5350">계정 탈퇴</button></div>
 </div></main>
 <script>
 const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -41,11 +42,14 @@ async function go(kind){
     const j=await call('POST','/auth/'+kind,b);tok=j.token;localStorage.setItem('studio_tok',tok);localStorage.setItem('studio_name',j.user.name);show()}
   catch(e){$('#amsg').textContent='❌ '+e.message}}
 async function nick(){try{const j=await call('POST','/name',{name:$('#nick').value});localStorage.setItem('studio_name',j.name);$('#who').textContent='· '+j.name;$('#nmsg').textContent='✅ 바뀌었어요';show()}catch(e){$('#nmsg').textContent='❌ '+e.message}}
+async function chpw(){try{await call('POST','/password',{old:$('#pwo').value,new:$('#pwn').value});$('#pwo').value=$('#pwn').value='';$('#pmsg').textContent='✅ 바뀌었어요'}catch(e){$('#pmsg').textContent='❌ '+e.message}}
+async function bye(){if(!confirm('정말 탈퇴할까요? 내 게임과 채팅이 모두 지워지고 되돌릴 수 없어요.'))return;const pw=prompt('비밀번호를 한 번 더 써 주세요');if(!pw)return;try{await call('DELETE','/account',{password:pw});alert('탈퇴했어요. 안녕!');logout()}catch(e){alert(e.message)}}
+async function info(s,d,c){const desc=prompt('한 줄 설명 (120자까지)',d||'');if(desc===null)return;const cat=prompt('분류: 액션 / 퍼즐 / 방치형 / 퀴즈 / 대전 / 기타 (비우면 없음)',c||'');if(cat===null)return;try{await call('POST','/games/'+s+'/info',{desc,cat});show()}catch(e){alert(e.message)}}
 function logout(){tok='';localStorage.removeItem('studio_tok');show()}
 async function show(){
   const on=!!tok;$('#auth').hidden=on;$('#app').hidden=!on;if(!on)return;
   $('#who').textContent='· '+(localStorage.getItem('studio_name')||'');
-  try{const gs=await call('GET','/mine');$('#mine').innerHTML=gs.length?'<table>'+gs.map(g=>`<tr><td><a href="/g/${esc(g.slug)}/" target="_blank">${esc(g.name)}</a>${g.hidden?' <b style="color:#ef5350">(숨김)</b>':''}${g.pending?' <b style="color:#ffb74d">(🕑 승인 대기)</b>':''}<br><span class="muted">/g/${esc(g.slug)}/ · ${(g.size/1024).toFixed(0)}KB</span></td><td style="white-space:nowrap"><a href="/editor.html?edit=${esc(g.slug)}" style="margin-right:8px">✏️ 고치기</a><button class="red" onclick="del('${esc(g.slug)}')">삭제</button></td></tr>`).join('')+'</table>':'아직 올린 게임이 없어요.'}
+  try{const gs=await call('GET','/mine');$('#mine').innerHTML=gs.length?'<table>'+gs.map(g=>`<tr><td><a href="/g/${esc(g.slug)}/" target="_blank">${esc(g.name)}</a>${g.hidden?' <b style="color:#ef5350">(숨김)</b>':''}${g.pending?' <b style="color:#ffb74d">(🕑 승인 대기)</b>':''}<br><span class="muted">/g/${esc(g.slug)}/ · ${(g.size/1024).toFixed(0)}KB · ▶ ${g.plays} · ❤️ ${g.likes} · 💬 ${g.comments}</span></td><td style="white-space:nowrap"><a href="/editor.html?edit=${esc(g.slug)}" style="margin-right:8px">✏️ 고치기</a><a href="#" onclick="info('${esc(g.slug)}',${esc(JSON.stringify(g.desc||'')).replace(/'/g,'&#39;')},'${esc(g.cat||'')}');return false" style="margin-right:8px">🏷 정보</a><button class="red" onclick="del('${esc(g.slug)}')">삭제</button></td></tr>`).join('')+'</table>':'아직 올린 게임이 없어요.';$('#tot').textContent=gs.length?`내 게임 전체: ▶ ${gs.reduce((n,g)=>n+g.plays,0)}번 플레이 · ❤️ ${gs.reduce((n,g)=>n+g.likes,0)}개 받았어요`:''}
   catch(e){if(/로그인/.test(e.message))logout();else $('#mine').textContent=e.message}}
 const b64=f=>new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result.split(',')[1]);fr.readAsDataURL(f)});
 async function up(){
