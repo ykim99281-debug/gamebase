@@ -139,6 +139,27 @@ server.listen(0, async () => {
   assert.equal((await ch('POST', '/block/' + c1id, {}, c2.token))[0], 200);
   assert.equal((await ch('POST', '/t/' + c2id, { text: 'again' }, c1.token))[0], 403, 'blocked');
   assert.equal((await ch('GET', '/inbox'))[0], 401, 'chat needs login');
+  // admin panel v2: plays, featured, ban, password reset, settings, broadcasts
+  const AH = { 'x-admin-key': 'k', 'content-type': 'application/json' }, aj = async (m, p, b) => { const r = await fetch(base + '/api/admin' + p, { method: m, headers: AH, body: b && JSON.stringify(b) }); return [r.status, await r.json()]; };
+  await fetch(base + '/g/kid-four/'); await fetch(base + '/g/kid-four/');
+  const st0 = (await aj('GET', '/stats'))[1]; assert.equal(st0.topGames.find(g => g.slug === 'kid-four').plays, 1, 'one play per visitor per 30 min');
+  assert.ok(st0.server.uptime >= 0 && st0.server.storage, 'server status');
+  await aj('POST', '/allgames/kid-four/feature'); assert.equal((await sj('GET', '/games'))[1][0].slug, 'kid-four', 'featured first');
+  assert.equal((await aj('PUT', '/settings', { banner: '새 게임 업데이트!', signupOpen: false }))[1].banner, '새 게임 업데이트!');
+  assert.equal((await sj('GET', '/site'))[1].banner, '새 게임 업데이트!');
+  assert.equal((await sj('POST', '/auth/signup', { email: 'late@x.com', password: 'secret1' }))[0], 403, 'signup closed');
+  await aj('PUT', '/settings', { signupOpen: true, uploadOpen: false });
+  assert.equal((await sj('POST', '/games', gp('kid-five'), c1.token))[0], 403, 'uploads closed');
+  await aj('PUT', '/settings', { uploadOpen: true });
+  assert.equal((await aj('POST', '/studio/users/' + c1id + '/ban'))[0], 200);
+  assert.equal((await sj('POST', '/games', gp('kid-five'), c1.token))[0], 403, 'banned user cannot upload');
+  assert.equal((await sj('POST', '/auth/login', { email: 'c1@x.com', password: 'secret1' }))[0], 403, 'banned user cannot log in');
+  await aj('POST', '/studio/users/' + c1id + '/unban');
+  const tmp = (await aj('POST', '/studio/users/' + c1id + '/password'))[1].password;
+  assert.equal((await sj('POST', '/auth/login', { email: 'c1@x.com', password: 'secret1' }))[0], 401, 'old password dead');
+  assert.equal((await sj('POST', '/auth/login', { email: 'c1@x.com', password: tmp }))[0], 200, 'temp password works');
+  assert.equal((await aj('GET', '/chat/broadcasts'))[1].length, 1); const bid = (await aj('GET', '/chat/broadcasts'))[1][0].id;
+  assert.equal((await aj('DELETE', '/chat/broadcast/' + bid))[0], 200); assert.equal((await aj('GET', '/chat/broadcasts'))[1].length, 0, 'broadcast removed');
   // admin panel: stats + user management
   const st = await (await fetch(base + '/api/admin/stats', { headers: { 'x-admin-key': 'k' } })).json();
   assert.ok(st.users >= 2 && st.games >= 1 && Array.isArray(st.recentUsers), 'dashboard stats');

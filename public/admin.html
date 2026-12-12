@@ -32,6 +32,7 @@ pre{background:#0b0e1a;padding:8px;border-radius:6px;overflow:auto;max-height:24
   <button id="tb-chat" onclick="tab('chat')">💬 채팅<span class="bd" id="bd-chat" hidden></span></button>
   <button id="tb-users" onclick="tab('users')">👤 사용자</button>
   <button id="tb-data" onclick="tab('data')">🗄 데이터</button>
+  <button id="tb-set" onclick="tab('set')">⚙ 설정</button>
   <button id="tb-out" onclick="logout()" style="margin-left:auto">로그아웃</button>
  </div>
 </div>
@@ -45,7 +46,8 @@ pre{background:#0b0e1a;padding:8px;border-radius:6px;overflow:auto;max-height:24
  <div class="tiles" id="tiles"></div>
  <div class="card"><h3>⚡ 빠른 메뉴</h3><div class="quick">
   <button onclick="tab('chat')">💬 메시지 확인</button><button onclick="tab('games')">🕹 게임 올리기</button><button onclick="tab('games');setTimeout(()=>$('#modcard').scrollIntoView(),50)">🛡 신고 확인</button><button class="alt" onclick="tab('users')">👤 사용자</button></div></div>
- <div class="grid"><div class="card"><h3>🆕 새로 가입한 사람</h3><div id="rUsers"></div></div><div class="card"><h3>🎮 최근 올라온 게임</h3><div id="rGames"></div></div></div>
+ <div class="grid"><div class="card"><h3>🔥 인기 게임 <span class="muted" id="plays"></span></h3><div id="rTop"></div></div><div class="card"><h3>🖥 서버 상태</h3><div id="rSrv"></div></div></div>
+ <div class="grid" style="margin-top:14px"><div class="card"><h3>🆕 새로 가입한 사람</h3><div id="rUsers"></div></div><div class="card"><h3>🎮 최근 올라온 게임</h3><div id="rGames"></div></div></div>
 </section>
 
 <!-- 게임 -->
@@ -65,7 +67,7 @@ pre{background:#0b0e1a;padding:8px;border-radius:6px;overflow:auto;max-height:24
 <section id="s-chat" hidden>
  <div class="card" id="chatcard"><h3>💬 채팅 <span class="muted" id="chn"></span></h3>
   <div id="chview"><div id="chlist"></div>
-   <div style="margin-top:12px"><b>📢 모두에게 공지·광고</b><div class="row" style="margin-top:6px"><input id="bctext" placeholder="모든 사람의 '관리자' 채팅에 보여요" maxlength="500"><button onclick="bcast()" style="flex:0 0 auto">보내기</button></div><div id="bcm" class="muted"></div></div></div>
+   <div style="margin-top:12px"><b>📢 모두에게 공지·광고</b><div class="row" style="margin-top:6px"><input id="bctext" placeholder="모든 사람의 '관리자' 채팅에 보여요" maxlength="500"><button onclick="bcast()" style="flex:0 0 auto">보내기</button></div><div id="bcm" class="muted"></div><div id="bclist" style="margin-top:8px"></div></div></div>
   <div id="chthread" hidden><button class="alt" onclick="closeTh()">← 목록</button> <b id="cwho"></b>
    <div id="cmsgs" style="margin:10px 0;display:flex;flex-direction:column;gap:6px;max-height:50vh;overflow:auto"></div>
    <div class="row"><input id="creply" placeholder="답장" maxlength="1000" onkeydown="if(event.key==='Enter')reply()"><button onclick="reply()" style="flex:0 0 auto">보내기</button></div></div></div>
@@ -75,6 +77,15 @@ pre{background:#0b0e1a;padding:8px;border-radius:6px;overflow:auto;max-height:24
 <section id="s-users" hidden>
  <div class="card"><h3>👤 가입한 사람 <span class="muted" id="un"></span></h3>
   <input id="usearch" placeholder="이름·이메일 검색" oninput="drawUsers()" style="width:100%;margin-bottom:8px"><div id="ulist"></div></div>
+</section>
+
+<!-- 설정 -->
+<section id="s-set" hidden>
+ <div class="card"><h3>⚙ 사이트 설정</h3>
+  <label style="display:flex;gap:10px;align-items:center;margin:10px 0"><input type="checkbox" id="setSignup" style="width:auto" onchange="saveSet()"> <span><b>새 가입 받기</b><br><span class="muted">끄면 새로 가입할 수 없어요 (이미 가입한 사람은 괜찮아요)</span></span></label>
+  <label style="display:flex;gap:10px;align-items:center;margin:10px 0"><input type="checkbox" id="setUpload" style="width:auto" onchange="saveSet()"> <span><b>게임 올리기 허용</b><br><span class="muted">끄면 친구들이 새 게임을 올릴 수 없어요 (점검할 때 써요)</span></span></label>
+  <b>📣 첫 화면 배너 공지</b><div class="row" style="margin-top:6px"><input id="setBanner" maxlength="200" placeholder="첫 화면 맨 위에 보여요 (비우면 안 보여요)"><button onclick="saveSet()" style="flex:0 0 auto">저장</button></div><div id="setMsg" class="muted" style="margin-top:6px"></div></div>
+ <div class="card"><h3>🔗 바로가기</h3><a href="/" target="_blank">🏠 첫 화면</a> · <a href="/make.html" target="_blank">🛠 올리기</a> · <a href="/editor.html" target="_blank">✏️ 편집기</a> · <a href="/chat.html" target="_blank">💬 채팅</a></div>
 </section>
 
 <!-- 데이터 -->
@@ -120,17 +131,19 @@ async function loadGames(){
   const gs=await api('/admin/games');
   $('#glist').innerHTML=gs.length?'<table>'+gs.map(g=>`<tr><td><a href="/g/${esc(g.slug)}/" target="_blank">${esc(g.name)}</a><br><span class="muted">/g/${esc(g.slug)}/ · ${g.files}개 · ${(g.size/1024).toFixed(0)}KB</span></td><td><button onclick="delGame('${esc(g.slug)}')" style="background:#c62828">삭제</button></td></tr>`).join('')+'</table>':'<p class="muted">아직 올린 게임이 없어요.</p>'}
 let cth=null;
-async function loadChat(){const j=await api('/admin/chat/threads');$('#chn').textContent='(가입한 사람 '+j.users+'명'+(j.unread?' · 안 읽음 '+j.unread:'')+')';
+async function loadChat(){loadBc();const j=await api('/admin/chat/threads');$('#chn').textContent='(가입한 사람 '+j.users+'명'+(j.unread?' · 안 읽음 '+j.unread:'')+')';
   $('#chlist').innerHTML=j.threads.length?'<table>'+j.threads.map(t=>`<tr onclick="openTh('${t.id}')" style="cursor:pointer"><td><b>${esc(t.name)}</b><br><span class="muted">${esc(t.last||'대화 없음 · 눌러서 먼저 말 걸기')}</span></td><td>${t.unread?'<span style="background:#e53935;border-radius:10px;padding:2px 8px">'+t.unread+'</span>':''}</td></tr>`).join('')+'</table>':'<p class="muted">아직 가입한 사람이 없어요. 친구에게 가입해 달라고 해 보세요!</p>'}
 async function openTh(id){cth=id;$('#chview').hidden=true;$('#chthread').hidden=false;await drawTh();loadChat()}
 async function drawTh(){const j=await api('/admin/chat/t/'+cth);$('#cwho').textContent=j.with.name;$('#cmsgs').innerHTML=j.messages.map(m=>`<div style="max-width:85%;padding:7px 11px;border-radius:12px;word-break:break-word;background:${m.from==='admin'?'#3949ab':'#252b4d'};align-self:${m.from==='admin'?'flex-end':'flex-start'}">${esc(m.text)}</div>`).join('')||'<p class="muted">없음</p>';$('#cmsgs').scrollTop=1e9}
 function closeTh(){cth=null;$('#chview').hidden=false;$('#chthread').hidden=true;loadChat()}
 async function reply(){const t=$('#creply').value.trim();if(!t)return;$('#creply').value='';await api('/admin/chat/t/'+cth,{method:'POST',body:JSON.stringify({text:t})});drawTh()}
-async function bcast(){const t=$('#bctext').value.trim();if(!t)return;if(!confirm('모든 사람에게 공지를 보낼까요?'))return;await api('/admin/chat/broadcast',{method:'POST',body:JSON.stringify({text:t})});$('#bctext').value='';$('#bcm').textContent='✅ 보냈어요'}
+async function loadBc(){const l=await api('/admin/chat/broadcasts');$('#bclist').innerHTML=l.length?'<b class="muted">보낸 공지</b><table>'+l.map(b=>`<tr><td>📢 ${esc(b.text)}<br><span class="muted">${ago(b.at)}</span></td><td><button class="red" onclick="delBc('${b.id}')">삭제</button></td></tr>`).join('')+'</table>':''}
+async function delBc(id){if(confirm('이 공지를 지울까요? 모든 사람의 채팅에서 사라져요.')){await api('/admin/chat/broadcast/'+id,{method:'DELETE'});loadBc()}}
+async function bcast(){const t=$('#bctext').value.trim();if(!t)return;if(!confirm('모든 사람에게 공지를 보낼까요?'))return;await api('/admin/chat/broadcast',{method:'POST',body:JSON.stringify({text:t})});$('#bctext').value='';$('#bcm').textContent='✅ 보냈어요';loadBc()}
 setInterval(()=>{if(connected&&TABN==='chat'&&document.visibilityState==='visible'){cth?drawTh():loadChat()}},5000);
 async function loadMod(){
   const gs=await api('/admin/allgames');$('#modn').textContent='('+gs.length+')';
-  $('#modlist').innerHTML=gs.length?'<table>'+gs.map(g=>`<tr><td><a href="/g/${esc(g.slug)}/" target="_blank">${esc(g.name)}</a> ${g.hidden?'<b style="color:#ef5350">숨김</b>':''}<br><span class="muted">${esc(g.slug)} · ${esc(g.by||'-')} · ${(g.size/1024).toFixed(0)}KB · 신고 ${g.reports}${g.listed?' · 공개':''}</span></td><td style="white-space:nowrap"><button onclick="modAct('${esc(g.slug)}','${g.hidden?'show':'hide'}')">${g.hidden?'복구':'숨김'}</button> <button onclick="modDel('${esc(g.slug)}')" style="background:#c62828">삭제</button></td></tr>`).join('')+'</table>':'<p class="muted">게임이 없어요.</p>'}
+  $('#modlist').innerHTML=gs.length?'<table>'+gs.map(g=>`<tr><td><a href="/g/${esc(g.slug)}/" target="_blank">${esc(g.name)}</a> ${g.hidden?'<b style="color:#ef5350">숨김</b>':''}<br><span class="muted">${esc(g.slug)} · ${esc(g.by||'-')} · ${(g.size/1024).toFixed(0)}KB · 신고 ${g.reports}${g.listed?' · 공개':''} · ▶ ${g.plays}</span></td><td style="white-space:nowrap"><button class="${g.featured?'':'alt'}" onclick="modAct('${esc(g.slug)}','${g.featured?'unfeature':'feature'}')" title="첫 화면 맨 위에 올리기">${g.featured?'⭐':'☆'}</button> <button onclick="modAct('${esc(g.slug)}','${g.hidden?'show':'hide'}')">${g.hidden?'복구':'숨김'}</button> <button onclick="modDel('${esc(g.slug)}')" style="background:#c62828">삭제</button></td></tr>`).join('')+'</table>':'<p class="muted">게임이 없어요.</p>'}
 async function modAct(s,a){await api('/admin/allgames/'+s+'/'+a,{method:'POST',body:'{}'});loadMod()}
 async function modDel(s){if(confirm(s+' 게임을 삭제할까요?')){await api('/admin/allgames/'+s,{method:'DELETE'});loadMod();loadGames()}}
 async function delGame(s){if(confirm(s+' 게임을 삭제할까요?')){await api('/admin/games/'+s,{method:'DELETE'});loadGames();loadMod()}}
@@ -141,9 +154,11 @@ async function rule(col,k,v){const cur=__o.rules[col];cur[k]=v;await api('/admin
 
 
 // ---------- 패널 ----------
+async function loadSet(){const s=await api('/admin/settings');$('#setSignup').checked=s.signupOpen;$('#setUpload').checked=s.uploadOpen;$('#setBanner').value=s.banner||''}
+async function saveSet(){const s=await api('/admin/settings',{method:'PUT',body:JSON.stringify({signupOpen:$('#setSignup').checked,uploadOpen:$('#setUpload').checked,banner:$('#setBanner').value})});$('#setMsg').textContent='✅ 저장했어요';setTimeout(()=>$('#setMsg').textContent='',2000)}
 const ago=t=>{const d=Date.now()-t,m=d/6e4;return m<1?'방금':m<60?Math.floor(m)+'분 전':m<1440?Math.floor(m/60)+'시간 전':Math.floor(m/1440)+'일 전'};
-function tab(n){TABN=n;for(const k of ['dash','games','chat','users','data']){$('#s-'+k).hidden=k!==n;$('#tb-'+k).className=k===n?'on':''}
-  if(n==='dash')loadDash();if(n==='games'){loadGames();loadMod()}if(n==='chat')loadChat();if(n==='users')loadUsers();if(n==='data')loadData()}
+function tab(n){TABN=n;for(const k of ['dash','games','chat','users','data','set']){$('#s-'+k).hidden=k!==n;$('#tb-'+k).className=k===n?'on':''}
+  if(n==='dash')loadDash();if(n==='games'){loadGames();loadMod()}if(n==='chat')loadChat();if(n==='users')loadUsers();if(n==='data')loadData();if(n==='set')loadSet()}
 async function connect(){
   const k=$('#key').value.trim();if(!k)return;$('#lmsg').textContent='연결 중…';
   try{await api('/admin/stats');localStorage.gk=k;connected=true;$('#loginbox').hidden=true;$('#panel').hidden=false;$('#tabs').hidden=false;tab('dash')}
@@ -155,11 +170,17 @@ async function loadDash(){
     .map(([i,l,n,w])=>`<div class="tile ${w?'warn':''}"><b>${n}</b><span>${i} ${l}</span></div>`).join('');
   $('#rUsers').innerHTML=s.recentUsers.length?'<table>'+s.recentUsers.map(u=>`<tr><td>${esc(u.name)}</td><td class="muted">${ago(u.created)}</td></tr>`).join('')+'</table>':'<span class="muted">아직 없어요</span>';
   $('#rGames').innerHTML=s.recentGames.length?'<table>'+s.recentGames.map(g=>`<tr><td><a href="/g/${esc(g.slug)}/" target="_blank">${esc(g.name)}</a></td><td class="muted">${esc(g.by||'-')} · ${ago(g.created)}</td></tr>`).join('')+'</table>':'<span class="muted">아직 없어요</span>';
+  $('#plays').textContent='(전체 '+s.plays+'회)';
+  $('#rTop').innerHTML=s.topGames.length?'<table>'+s.topGames.map((g,i)=>`<tr><td>${i+1}</td><td><a href="/g/${esc(g.slug)}/" target="_blank">${esc(g.name)}</a></td><td class="muted">▶ ${g.plays}회</td></tr>`).join('')+'</table>':'<span class="muted">아직 플레이 기록이 없어요</span>';
+  const v=s.server,up=v.uptime<3600?Math.floor(v.uptime/60)+'분':Math.floor(v.uptime/3600)+'시간 '+Math.floor(v.uptime%3600/60)+'분';
+  $('#rSrv').innerHTML=`<table><tr><td>켜진 지</td><td>${up}</td></tr><tr><td>메모리</td><td>${v.rssMB}MB / 512MB</td></tr><tr><td>저장 방식</td><td>${esc(v.storage)}</td></tr><tr><td>게임 용량</td><td>${v.gameMB}MB</td></tr><tr><td>채팅 메시지</td><td>${v.chatMsgs}개</td></tr></table>`;
   badges(s)}
 function badges(s){const set=(id,n)=>{const e=$(id);e.hidden=!n;e.textContent=n};set('#bd-chat',s.unread);set('#bd-games',s.reported+s.hidden)}
 async function loadUsers(){USERS=await api('/admin/studio/users');$('#un').textContent='('+USERS.length+'명)';drawUsers()}
 function drawUsers(){const q=($('#usearch').value||'').toLowerCase(),l=USERS.filter(u=>(u.name+u.email).toLowerCase().includes(q));
-  $('#ulist').innerHTML=l.length?'<table>'+l.map(u=>`<tr><td><b>${esc(u.name)}</b><br><span class="muted">${esc(u.email)}</span></td><td class="muted">게임 ${u.games}<br>친구 ${u.friends}</td><td class="muted">${ago(u.created)}</td><td style="white-space:nowrap"><button onclick="openTh('${u.id}');tab('chat')" class="alt">💬</button> <button class="red" onclick="delUser('${u.id}','${esc(u.name)}')">삭제</button></td></tr>`).join('')+'</table>':'<span class="muted">없어요</span>'}
+  $('#ulist').innerHTML=l.length?'<table>'+l.map(u=>`<tr><td><b>${esc(u.name)}</b>${u.banned?' <b style="color:#ef5350">정지</b>':''}<br><span class="muted">${esc(u.email)}</span></td><td class="muted">게임 ${u.games}<br>친구 ${u.friends}</td><td class="muted">${ago(u.created)}</td><td style="white-space:nowrap"><button onclick="openTh('${u.id}');tab('chat')" class="alt">💬</button> <button class="alt" title="임시 비밀번호" onclick="resetPw('${u.id}','${esc(u.name)}')">🔑</button> <button class="${u.banned?'':'alt'}" onclick="banUser('${u.id}',${u.banned?0:1})">${u.banned?'해제':'🚫'}</button> <button class="red" onclick="delUser('${u.id}','${esc(u.name)}')">삭제</button></td></tr>`).join('')+'</table>':'<span class="muted">없어요</span>'}
+async function banUser(id,on){if(on&&!confirm('이 사람을 정지할까요? (로그인·게임 올리기·채팅이 막혀요)'))return;await api('/admin/studio/users/'+id+'/'+(on?'ban':'unban'),{method:'POST',body:'{}'});loadUsers()}
+async function resetPw(id,name){if(!confirm(name+'의 임시 비밀번호를 만들까요? (원래 비밀번호는 못 쓰게 돼요)'))return;const r=await api('/admin/studio/users/'+id+'/password',{method:'POST',body:'{}'});prompt(name+'의 임시 비밀번호 (이 화면을 닫으면 다시 못 봐요. 복사해서 그 친구에게 알려 주세요)',r.password)}
 async function delUser(id,name){if(!confirm(name+' 계정을 삭제할까요?\n이 사람의 게임과 채팅도 모두 지워져요.'))return;await api('/admin/studio/users/'+id,{method:'DELETE'});loadUsers()}
 setInterval(()=>{if(connected&&document.visibilityState==='visible')api('/admin/stats').then(s=>{badges(s);if(TABN==='dash')loadDash()}).catch(()=>{})},10000);
 if(localStorage.gk){$('#key').value=localStorage.gk;connect()}

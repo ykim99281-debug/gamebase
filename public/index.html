@@ -14,16 +14,17 @@ main{max-width:900px;margin:auto;padding:16px}
 footer{padding:20px;text-align:center}
 </style></head><body>
 <header><b>🎮 GameBase</b><span class="muted">친구들이 만든 게임을 바로 해 봐요</span><span class="sp"></span><a class="btn" href="/chat.html" id="chatb">💬 채팅<span id="cb" style="display:none;background:#e53935;border-radius:10px;padding:1px 7px;margin-left:6px;font-size:12px"></span></a><a class="btn" href="/make.html">🛠 내 게임 올리기</a></header>
-<main><div id="list" class="grid"><p class="muted">불러오는 중…</p></div></main>
+<main><div id="banner" hidden style="background:#4e342e;border-radius:12px;padding:12px 14px;margin-bottom:12px"></div><div id="list" class="grid"><p class="muted">불러오는 중…</p></div></main>
 <footer class="muted">이상한 게임은 🚩 신고해 주세요. · <a href="/admin.html">관리자</a></footer>
 <script>
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 async function load(){
   try{const gs=await (await fetch('/api/studio/games')).json();
-    document.getElementById('list').innerHTML=gs.length?gs.map(g=>`<div class="card"><h3>${esc(g.name)}</h3><span class="muted">만든 사람: ${esc(g.by||'-')} · ${(g.size/1024).toFixed(0)}KB</span>
+    document.getElementById('list').innerHTML=gs.length?gs.map(g=>`<div class="card"><h3>${g.featured?'⭐ ':''}${esc(g.name)}</h3><span class="muted">만든 사람: ${esc(g.by||'-')} · ▶ ${g.plays}회</span>
     <div class="row"><a class="btn" href="/g/${esc(g.slug)}/">▶ 하기</a><button class="btn rep" onclick="rep('${esc(g.slug)}')">🚩</button></div></div>`).join(''):'<p class="muted">아직 게임이 없어요. 첫 번째 게임을 올려 보세요!</p>'}
   catch(e){document.getElementById('list').innerHTML='<p class="muted">불러오지 못했어요. 잠시 후 새로고침해 주세요 (서버가 깨어나는 중일 수 있어요).</p>'}}
 async function rep(s){if(!confirm('이 게임을 신고할까요?'))return;await fetch('/api/studio/games/'+s+'/report',{method:'POST'});alert('신고했어요. 고마워요!')}
+fetch('/api/studio/site').then(r=>r.json()).then(s=>{if(s.banner){const b=document.getElementById('banner');b.textContent='📣 '+s.banner;b.hidden=false}}).catch(()=>{});
 load();
 (async()=>{const t=localStorage.getItem('studio_tok');if(!t)return;try{const r=await fetch('/api/studio/chat/inbox',{headers:{authorization:'Bearer '+t}});if(!r.ok)return;const j=await r.json();if(j.unread){const b=document.getElementById('cb');b.textContent=j.unread;b.style.display='inline'}}catch(e){}})();
 </script></body></html>

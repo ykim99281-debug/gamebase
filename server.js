@@ -33,6 +33,7 @@ async function loadState() {
   }
   if (!db.projects.default) newProject('default', 'default');
   if (!db.projects.studio) newProject('studio', 'studio'); // accounts of people who upload games
+  db.settings = { signupOpen: true, uploadOpen: true, banner: '', ...(db.settings || {}) };
   db.chat = { codes: {}, friends: {}, reqs: [], msgs: {}, blocks: {}, read: {}, bc: [], ...(db.chat || {}) };
   if (process.env.ADMIN_KEY) db.adminKey = process.env.ADMIN_KEY;
   save();
@@ -113,6 +114,7 @@ function emitChange(P, col, id, doc) {
 // ---------- HTTP ----------
 const json = (res, code, obj) => { res.writeHead(code, { 'content-type': 'application/json', 'access-control-allow-origin': '*' }); res.end(JSON.stringify(obj)); };
 const body = (req, max = 1e6) => new Promise(r => { let d = '', big = false; req.on('data', c => { if (big) return; d += c; if (d.length > max) { big = true; d = ''; } }); req.on('end', () => { if (big) return r({ __tooBig: true }); try { r(d ? JSON.parse(d) : {}); } catch { r(null); } }); });
+const ipOf = req => (process.env.TRUST_PROXY && req.headers['x-forwarded-for']?.split(',').pop().trim()) || req.socket.remoteAddress;
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css' };
 
 
@@ -163,6 +165,7 @@ const GAME_TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascrip
   '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.wav': 'audio/wav', '.woff2': 'font/woff2', '.ico': 'image/x-icon' };
 const MAX_GAME = 12 * 1024 * 1024, MAX_USER_GAME = 6 * 1024 * 1024, MAX_USER_GAMES = 3;
 const findGame = slug => { for (const P of Object.values(db.projects)) if (P.games && P.games[slug]) return [P, P.games[slug]]; return []; };
+const playSeen = new Map();
 const SLUG_RE = /^[a-z0-9][a-z0-9-]{1,29}$/;
 const gameSize = g => g.size ?? Object.values(g.files).reduce((n, f) => n + (f.size ?? Buffer.byteLength(f.data || '', 'base64')), 0);
 async function serveGame(req, res, u, p) { // GET /g/<slug>/<path>
@@ -172,6 +175,7 @@ async function serveGame(req, res, u, p) { // GET /g/<slug>/<path>
   let rel; try { rel = decodeURIComponent(p.slice(2).join('/')) || 'index.html'; } catch { rel = ''; }
   const f = g.files[rel];
   if (!f) { res.writeHead(404, { 'content-type': 'text/plain' }); return res.end('Not found'); }
+  if (rel === 'index.html') { const pk = ipOf(req) + '|' + g.slug, now = Date.now(); if ((playSeen.get(pk) || 0) < now - 18e5) { playSeen.set(pk, now); g.plays = (g.plays || 0) + 1; save(); } if (playSeen.size > 5000) playSeen.clear(); } // one play per visitor per 30 min
   const headers = { 'content-type': f.type, 'x-content-type-options': 'nosniff', 'access-control-allow-origin': '*', 'cache-control': 'no-cache',
     // Untrusted games run in an opaque origin (can't read the console's saved admin key). Only the admin's own games can be "trusted".
     ...(g.trusted ? {} : { 'content-security-policy': 'sandbox allow-scripts allow-forms allow-pointer-lock allow-modals' }) };
@@ -215,7 +219,7 @@ async function dropGame(slug) {
   delete P.games[slug]; if (P.id === 'g-' + slug) delete db.projects[P.id];
   await blobDel(slug); save(); return true;
 }
-const gameInfo = g => ({ slug: g.slug, name: g.name, by: g.ownerName || null, created: g.created, size: gameSize(g) });
+const gameInfo = g => ({ slug: g.slug, name: g.name, by: g.ownerName || null, created: g.created, size: gameSize(g), plays: g.plays || 0, featured: !!g.featured });
 async function adminGames(req, res, p, P) { // admin only: list / upload / delete (own, trusted-capable games)
   const slug = p[3];
   if (req.method === 'GET') return json(res, 200, Object.values(P.games || {}).map(g => ({ ...gameInfo(g), files: Object.keys(g.files).length, trusted: !!g.trusted, listed: !!g.listed })));
@@ -312,6 +316,8 @@ async function adminChat(req, res, p) { // /api/admin/chat/... (admin key)
     if (req.method === 'GET') { markRead('admin', p[4]); return json(res, 200, { with: { id: p[4], name: nameOf(p[4]) }, messages: thread('admin', p[4]).filter(m => !m.bc).slice(-100) }); }
     if (req.method === 'POST') { const text = clean(b.text, 1000); if (!text) return json(res, 400, { error: '내용을 써 주세요' }); post('admin', p[4], text); return json(res, 201, { ok: true }); }
   }
+  if (p[3] === 'broadcasts' && req.method === 'GET') return json(res, 200, [...db.chat.bc].reverse());
+  if (p[3] === 'broadcast' && p[4] && req.method === 'DELETE') { db.chat.bc = db.chat.bc.filter(x => x.id !== p[4]); save(); return json(res, 200, { ok: true }); }
   if (p[3] === 'broadcast' && req.method === 'POST') { // announcement / ad to everyone (shown in each person's "관리자" chat)
     const text = clean(b.text, 500); if (!text) return json(res, 400, { error: '내용을 써 주세요' });
     db.chat.bc.push({ id: crypto.randomUUID(), text, at: Date.now() }); if (db.chat.bc.length > 50) db.chat.bc.shift(); save(); return json(res, 201, { ok: true });
@@ -320,10 +326,13 @@ async function adminChat(req, res, p) { // /api/admin/chat/... (admin key)
 }
 // ---------- studio: anyone can sign up and publish games (always sandboxed, own project per game) ----------
 async function studio(req, res, p, admin, ip) {
-  const SP = db.projects.studio, user = verify((req.headers.authorization || '').replace('Bearer ', ''), SP);
+  const SP = db.projects.studio; let user = verify((req.headers.authorization || '').replace('Bearer ', ''), SP);
+  if (user && !SU(user.uid)) user = null; // deleted account
+  if (user && SU(user.uid).banned && (req.method !== 'GET' || p[2] === 'chat' || p[2] === 'mine')) return json(res, 403, { error: '정지된 계정이에요' });
+  if (p[2] === 'site' && req.method === 'GET') return json(res, 200, { banner: db.settings.banner, signupOpen: db.settings.signupOpen, uploadOpen: db.settings.uploadOpen });
   if (p[2] === 'chat') return chat(req, res, p, user, ip);
   const live = () => Object.values(db.projects).flatMap(P => Object.values(P.games || {})).filter(g => g.listed && !g.hidden);
-  if (p[2] === 'games' && !p[3] && req.method === 'GET') return json(res, 200, live().sort((a, z) => z.created - a.created).map(gameInfo));
+  if (p[2] === 'games' && !p[3] && req.method === 'GET') return json(res, 200, live().sort((a, z) => (z.featured ? 1 : 0) - (a.featured ? 1 : 0) || z.created - a.created).map(gameInfo));
   if (p[2] === 'mine' && req.method === 'GET') {
     if (!user) return json(res, 401, { error: '로그인이 필요해요' });
     return json(res, 200, Object.values(db.projects).flatMap(P => Object.values(P.games || {})).filter(g => g.owner === user.uid).map(g => ({ ...gameInfo(g), hidden: !!g.hidden })));
@@ -343,6 +352,7 @@ async function studio(req, res, p, admin, ip) {
   }
   if (p[2] === 'games' && req.method === 'POST' && !p[3]) {
     if (!user) return json(res, 401, { error: '로그인이 필요해요' });
+    if (!db.settings.uploadOpen) return json(res, 403, { error: '지금은 게임 올리기를 쉬고 있어요' });
     if (limited('up:' + user.uid, 10, 3600000)) return json(res, 429, { error: '너무 자주 올렸어요. 잠시 후에 다시 해 주세요' });
     const b = await body(req, 9e6); if (!b) return json(res, 400, { error: 'invalid json' }); if (b.__tooBig) return json(res, 413, { error: '게임 전체 크기는 6MB까지예요' });
     const slug = String(b.slug || '').toLowerCase();
@@ -374,13 +384,19 @@ const server = http.createServer(async (req, res) => {
     if (!f.startsWith(PUB) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); return res.end('Not found'); }
     res.writeHead(200, { 'content-type': MIME[path.extname(f)] || 'application/octet-stream' }); return fs.createReadStream(f).pipe(res);
   }
-  const ip = (process.env.TRUST_PROXY && req.headers['x-forwarded-for']?.split(',').pop().trim()) || req.socket.remoteAddress, authRoute = p[1] === 'auth' && req.method === 'POST';
+  const ip = ipOf(req), authRoute = p[1] === 'auth' && req.method === 'POST';
   if (limited(ip + (authRoute ? ':auth' : ''), authRoute ? +process.env.AUTH_RATE_LIMIT || 120 : +process.env.RATE_LIMIT || 300)) return json(res, 429, { error: 'rate limit exceeded' });
   const admin = req.headers['x-admin-key'] === db.adminKey;
   let forced = null;
   if (p[1] === 'studio') {
-    if (p[2] === 'auth') { p.splice(1, 1); forced = db.projects.studio; } // /api/studio/auth/* = normal auth, on the studio project
+    if (p[2] === 'auth') { if (p[3] === 'signup' && !db.settings.signupOpen) return json(res, 403, { error: '지금은 가입을 받지 않아요' }); p.splice(1, 1); forced = db.projects.studio; } // /api/studio/auth/* = normal auth, on the studio project
     else return studio(req, res, p, admin, ip).catch(e => { console.error(e); res.headersSent || json(res, 500, { error: 'server error' }); });
+  }
+  if (p[1] === 'admin' && p[2] === 'settings') {
+    if (!admin) return json(res, 401, { error: 'admin key required' });
+    if (req.method === 'PUT') { const nb = await body(req, 1e4); if (!nb || nb.__tooBig) return json(res, 400, { error: 'invalid json' });
+      if ('signupOpen' in nb) db.settings.signupOpen = !!nb.signupOpen; if ('uploadOpen' in nb) db.settings.uploadOpen = !!nb.uploadOpen; if ('banner' in nb) db.settings.banner = clean(nb.banner, 200); save(); }
+    return json(res, 200, db.settings);
   }
   if (p[1] === 'admin' && p[2] === 'stats' && req.method === 'GET') { // dashboard numbers
     if (!admin) return json(res, 401, { error: 'admin key required' });
@@ -388,13 +404,20 @@ const server = http.createServer(async (req, res) => {
     return json(res, 200, { users: users.length, games: games.length, listed: games.filter(g => g.listed && !g.hidden).length, hidden: games.filter(g => g.hidden).length,
       reported: games.filter(g => (g.reports || []).length && !g.hidden).length, unread: users.reduce((n, u) => n + unread('admin', u.id), 0), online: [...rooms.values()].reduce((n, m) => n + m.size, 0),
       recentUsers: users.sort((a, z) => z.created - a.created).slice(0, 5).map(u => ({ name: u.name, created: u.created })),
-      recentGames: games.sort((a, z) => z.created - a.created).slice(0, 5).map(gameInfo) });
+      recentGames: [...games].sort((a, z) => z.created - a.created).slice(0, 5).map(gameInfo),
+      topGames: [...games].sort((a, z) => (z.plays || 0) - (a.plays || 0)).filter(g => g.plays).slice(0, 5).map(gameInfo), plays: games.reduce((n, g) => n + (g.plays || 0), 0),
+      server: { uptime: Math.round(process.uptime()), rssMB: Math.round(process.memoryUsage().rss / 1048576), storage: pool ? 'Postgres' : '파일(재시작하면 사라질 수 있어요)', gameMB: +(games.reduce((n, g) => n + gameSize(g), 0) / 1048576).toFixed(1), chatMsgs: Object.values(db.chat.msgs).reduce((n, l) => n + l.length, 0) } });
   }
   if (p[1] === 'admin' && p[2] === 'studio' && p[3] === 'users') { // creator accounts: list / delete (with their games and chats)
     if (!admin) return json(res, 401, { error: 'admin key required' });
     const games = Object.values(db.projects).flatMap(P => Object.values(P.games || {}));
     if (req.method === 'GET') return json(res, 200, Object.values(db.projects.studio.users).sort((a, z) => z.created - a.created)
-      .map(u => ({ id: u.id, name: u.name, email: u.email, created: u.created, games: games.filter(g => g.owner === u.id).length, friends: (db.chat.friends[u.id] || []).length })));
+      .map(u => ({ id: u.id, name: u.name, email: u.email, created: u.created, banned: !!u.banned, games: games.filter(g => g.owner === u.id).length, friends: (db.chat.friends[u.id] || []).length })));
+    const tu = db.projects.studio.users[p[4]];
+    if (req.method === 'POST' && tu && (p[5] === 'ban' || p[5] === 'unban')) { tu.banned = p[5] === 'ban'; save(); return json(res, 200, { ok: true }); }
+    if (req.method === 'POST' && tu && p[5] === 'password') { // temporary password for someone who forgot theirs (shown once)
+      const tmp = crypto.randomBytes(4).toString('hex'); tu.salt = crypto.randomBytes(16).toString('hex'); tu.pw = await hash(tmp, tu.salt); save(); return json(res, 200, { password: tmp });
+    }
     if (req.method === 'DELETE' && p[4] && db.projects.studio.users[p[4]]) {
       const id = p[4];
       for (const g of games.filter(g => g.owner === id)) await dropGame(g.slug);
@@ -414,6 +437,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET') return json(res, 200, all().map(g => ({ ...gameInfo(g), owner: g.owner, listed: !!g.listed, hidden: !!g.hidden, reports: (g.reports || []).length })));
     const [, g] = findGame(p[3]); if (!g) return json(res, 404, { error: 'not found' });
     if (req.method === 'DELETE') { await dropGame(p[3]); return json(res, 200, { ok: true }); }
+    if (req.method === 'POST' && (p[4] === 'feature' || p[4] === 'unfeature')) { g.featured = p[4] === 'feature'; save(); return json(res, 200, { ok: true }); }
     if (req.method === 'POST' && (p[4] === 'hide' || p[4] === 'show')) { g.hidden = p[4] === 'hide'; if (!g.hidden) g.reports = []; save(); return json(res, 200, { ok: true }); }
     return json(res, 404, { error: 'not found' });
   }
@@ -448,6 +472,7 @@ const server = http.createServer(async (req, res) => {
         if (limited('login:' + P.id + ':' + String(b.email || '').toLowerCase(), 8)) return json(res, 429, { error: 'too many attempts, try again in a minute' }); // per-account, so shared Wi-Fi isn't blocked
         const nu = Object.values(P.users).find(x => x.email === (b.email || '').toLowerCase());
         if (!nu || (await hash(b.password || '', nu.salt)) !== nu.pw) return json(res, 401, { error: 'invalid credentials' });
+        if (nu.banned) return json(res, 403, { error: '정지된 계정이에요' });
         return json(res, 200, { token: issue(P, nu), user: { id: nu.id, email: nu.email, name: nu.name } });
       }
       if (p[2] === 'me') return user ? json(res, 200, { id: uid, name: user.name }) : json(res, 401, { error: 'not signed in' });
