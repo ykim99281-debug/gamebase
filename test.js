@@ -218,6 +218,32 @@ server.listen(0, async () => {
   assert.equal((await aj('POST', '/cleanup', { action: 'nope' }))[0], 400);
   assert.equal((await ch('GET', '/inbox', null, nw.token))[0], 200); await aj('POST', '/security/logout-all');
   assert.equal((await ch('GET', '/inbox', null, nw.token))[0], 401, 'logout-all invalidates tokens');
+  // approval queue, game info, user detail/warnings, events, csv
+  await aj('PUT', '/settings', { requireApproval: true });
+  const [, ap] = await sj('POST', '/auth/signup', { email: 'ap@x.com', password: 'secret1', name: 'Appy' });
+  const [aps, apr] = await sj('POST', '/games', { ...gp('queued'), desc: '재미있는 게임', cat: '퍼즐' }, ap.token); assert.equal(aps, 201); assert.equal(apr.pending, true, 'new game waits for approval');
+  assert.equal((await fetch(base + '/g/queued/')).status, 404, 'pending game not public');
+  assert.ok(!(await sj('GET', '/games'))[1].some(g => g.slug === 'queued'), 'pending not listed');
+  assert.ok((await aj('GET', '/allgames'))[1].find(g => g.slug === 'queued').pending, 'admin sees pending');
+  const pvu = (await aj('POST', '/allgames/queued/preview'))[1].url; assert.equal((await fetch(base + pvu)).status, 200, 'admin preview link works');
+  assert.equal((await aj('POST', '/allgames/queued/approve'))[0], 200); assert.equal((await fetch(base + '/g/queued/')).status, 200, 'approved game is public');
+  const lg1 = (await sj('GET', '/games'))[1].find(g => g.slug === 'queued'); assert.ok(lg1 && lg1.cat === '퍼즐' && lg1.desc === '재미있는 게임', 'category and description');
+  assert.ok((await ch('GET', '/t/admin', null, ap.token))[1].messages.some(m => m.text.includes('승인됐어요')), 'owner notified of approval');
+  await sj('POST', '/games', gp('queued2'), ap.token); const rj = await aj('POST', '/allgames/queued2/reject', { reason: '너무 짧아요' });
+  assert.equal(rj[0], 200); assert.equal((await fetch(base + '/g/queued2/')).status, 404); assert.ok((await ch('GET', '/t/admin', null, ap.token))[1].messages.some(m => m.text.includes('너무 짧아요')), 'reject reason delivered');
+  await aj('PUT', '/settings', { requireApproval: false });
+  assert.equal((await aj('POST', '/allgames/queued/info', { name: '새 이름', cat: '액션', desc: '설명 바꿈' }))[1].cat, '액션', 'admin edits game info');
+  const apid = ap.user.id; assert.equal((await aj('GET', '/studio/users/' + apid))[1].games.length, 1, 'user detail');
+  await aj('POST', '/studio/users/' + apid + '/note', { note: '친절한 친구' }); assert.equal((await aj('GET', '/studio/users/' + apid))[1].note, '친절한 친구');
+  for (let i = 0; i < 2; i++) await aj('POST', '/studio/users/' + apid + '/warn', { reason: '규칙 위반' + i });
+  assert.equal((await aj('GET', '/studio/users/' + apid))[1].banned, false, '2 warnings are not enough');
+  assert.equal((await aj('POST', '/studio/users/' + apid + '/warn', { reason: '또 위반' }))[1].banned, true, '3 warnings = auto ban');
+  const ev = await aj('POST', '/events', { title: '주말 대회', text: '최고 점수에 도전!', end: new Date(Date.now() + 864e5 * 3).toISOString().slice(0, 10), slug: 'queued' }); assert.equal(ev[0], 201);
+  assert.equal((await aj('POST', '/events', { title: 'x', end: 'bad' }))[0], 400, 'event needs valid date');
+  const evs = (await sj('GET', '/events'))[1]; assert.equal(evs[0].title, '주말 대회'); assert.equal(evs[0].slug, 'queued', 'public events');
+  await aj('DELETE', '/events/' + evs[0].id); assert.equal((await sj('GET', '/events'))[1].length, 0);
+  const csv = await fetch(base + '/api/admin/export/users', { headers: { 'x-admin-key': 'k' } }); const cb = Buffer.from(await csv.arrayBuffer()); assert.ok(csv.headers.get('content-type').includes('csv') && cb[0] === 0xEF && cb[1] === 0xBB && cb[2] === 0xBF && cb.toString('utf8').includes('Appy'), 'csv export (utf-8 with BOM)');
+  assert.equal((await fetch(base + '/api/admin/export/users')).status, 401); assert.equal((await fetch(base + '/api/admin/export/nope', { headers: { 'x-admin-key': 'k' } })).status, 404);
   // admin panel: stats + user management
   const st = await (await fetch(base + '/api/admin/stats', { headers: { 'x-admin-key': 'k' } })).json();
   assert.ok(st.users >= 2 && st.games >= 1 && Array.isArray(st.recentUsers), 'dashboard stats');

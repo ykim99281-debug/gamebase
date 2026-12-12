@@ -60,6 +60,10 @@ pre{background:#0b0e1a;padding:8px;border-radius:6px;overflow:auto;max-height:24
 
 <!-- 게임 -->
 <section id="s-games" hidden>
+ <div class="card" id="geCard" hidden><h3>🏷 게임 정보 고치기</h3>
+  <input id="geName" maxlength="40" placeholder="게임 이름" style="width:100%;margin:4px 0"><input id="geDesc" maxlength="120" placeholder="한 줄 설명 (첫 화면 카드에 보여요)" style="width:100%;margin:4px 0">
+  <select id="geCat" style="width:100%;margin:4px 0"><option value="">분류 없음</option><option>액션</option><option>퍼즐</option><option>방치형</option><option>퀴즈</option><option>대전</option><option>기타</option></select>
+  <div class="row"><button onclick="saveInfo()">저장</button><button class="alt" onclick="$('#geCard').hidden=true">닫기</button></div><div id="geM" class="muted"></div></div>
  <div class="card" id="gcard"><h3>🕹 내 게임 올리기</h3>
   <p class="muted">게임 파일(.html, 이미지, 소리 등)을 고르면 <b>온라인 링크</b>가 만들어져요. 게임 안에서는 <code>gb</code>로 로그인·랭킹·실시간 기능을 쓸 수 있어요.</p>
   <input id="gslug" placeholder="게임 주소 (영어 소문자·숫자·-, 예: my-game)" style="width:100%;margin:4px 0">
@@ -71,6 +75,11 @@ pre{background:#0b0e1a;padding:8px;border-radius:6px;overflow:auto;max-height:24
  <div class="card" id="modcard"><h3>🛡 모든 게임 관리 <span class="muted" id="modn"></span></h3><div id="modlist"></div></div>
 </section>
 
+<!-- 승인 대기 -->
+<section id="s-pend" hidden>
+ <div class="card"><h3>🕑 승인을 기다리는 게임 <span class="muted" id="pendN"></span></h3><p class="muted">사이트 설정에서 <b>새 게임 승인제</b>를 켜면 새 게임이 여기로 와요. 미리보기로 확인하고 <b>승인</b>하면 첫 화면에 보여요. 거절하면 이유가 그 친구에게 채팅으로 가요.</p><div id="pendList"></div></div>
+</section>
+
 <!-- 신고 -->
 <section id="s-rep" hidden>
  <div class="card"><h3>🚩 신고된·숨겨진 게임 <span class="muted" id="repn"></span></h3><p class="muted">신고가 3번 쌓이면 자동으로 숨겨져요. 확인하고 <b>복구</b>하거나 <b>삭제</b>하세요.</p><div id="replist"></div></div>
@@ -79,6 +88,16 @@ pre{background:#0b0e1a;padding:8px;border-radius:6px;overflow:auto;max-height:24
 <!-- 로그 -->
 <section id="s-log" hidden>
  <div class="card"><h3>📜 활동 기록 <span class="muted">(최근 150개)</span></h3><div id="loglist"></div><button class="alt" onclick="loadLog()" style="margin-top:8px">새로고침</button></div>
+</section>
+
+<!-- 이벤트 -->
+<section id="s-events" hidden>
+ <div class="card"><h3>🎉 이벤트 만들기</h3><p class="muted">첫 화면 맨 위에 "진행 중인 이벤트"로 보여요. 끝나는 날이 지나면 저절로 사라져요.</p>
+  <input id="evTitle" maxlength="40" placeholder="제목 (예: 주말 최고 점수 대회!)" style="width:100%;margin:4px 0"><input id="evText" maxlength="200" placeholder="설명 (예: 피하기 게임에서 가장 오래 버텨 보세요)" style="width:100%;margin:4px 0">
+  <input id="evSlug" placeholder="연결할 게임 주소 (선택, 예: dodge-1)" style="width:100%;margin:4px 0">
+  <label class="muted">끝나는 날 <input id="evEnd" type="date" style="margin-left:6px"></label>
+  <button onclick="addEvent()" style="width:100%;margin-top:8px">이벤트 열기</button><div id="evM" class="muted"></div></div>
+ <div class="card"><h3>📋 이벤트 목록</h3><div id="evList"></div></div>
 </section>
 
 <!-- 채팅 -->
@@ -102,7 +121,8 @@ pre{background:#0b0e1a;padding:8px;border-radius:6px;overflow:auto;max-height:24
 
 <!-- 사용자 -->
 <section id="s-users" hidden>
- <div class="card"><h3>👤 가입한 사람 <span class="muted" id="un"></span></h3>
+ <div class="card" id="udCard" hidden><button class="alt" onclick="$('#udCard').hidden=true;$('#ulistCard').hidden=false">← 목록</button><div id="udBody" style="margin-top:10px"></div></div>
+ <div class="card" id="ulistCard"><h3>👤 가입한 사람 <span class="muted" id="un"></span></h3>
   <input id="usearch" placeholder="이름·이메일 검색" oninput="drawUsers()" style="width:100%;margin-bottom:8px"><div id="ulist"></div></div>
 </section>
 
@@ -110,6 +130,7 @@ pre{background:#0b0e1a;padding:8px;border-radius:6px;overflow:auto;max-height:24
 <section id="s-site" hidden>
  <div class="card"><h3>⚙ 사이트 설정</h3>
   <label style="display:flex;gap:10px;align-items:center;margin:10px 0"><input type="checkbox" id="setSignup" style="width:auto" onchange="saveSet()"> <span><b>새 가입 받기</b><br><span class="muted">끄면 새로 가입할 수 없어요 (이미 가입한 사람은 괜찮아요)</span></span></label>
+  <label style="display:flex;gap:10px;align-items:center;margin:10px 0"><input type="checkbox" id="setApproval" style="width:auto" onchange="saveSet()"> <span><b>새 게임은 승인한 뒤에 공개</b><br><span class="muted">켜면 친구가 올린 새 게임이 🕑 승인 대기로 가요 (안전하게 운영할 때 추천)</span></span></label>
   <label style="display:flex;gap:10px;align-items:center;margin:10px 0"><input type="checkbox" id="setUpload" style="width:auto" onchange="saveSet()"> <span><b>게임 올리기 허용</b><br><span class="muted">끄면 친구들이 새 게임을 올릴 수 없어요 (점검할 때 써요)</span></span></label>
   <div id="setMsg" class="muted" style="margin-top:6px"></div></div>
 </section>
@@ -134,6 +155,8 @@ pre{background:#0b0e1a;padding:8px;border-radius:6px;overflow:auto;max-height:24
 
 <section id="s-backup" hidden>
  <div class="card"><h3>💾 백업</h3><p class="muted">계정·게임 정보·채팅·설정을 파일로 받아요. <b>게임 파일 자체는 안 들어 있어요.</b> 비밀번호 정보가 들어 있으니 <b>남에게 주면 안 돼요.</b></p><button onclick="backup()">백업 파일 받기</button> <span id="bkMsg" class="muted"></span></div>
+ <div class="card"><h3>📤 표(CSV)로 내보내기</h3><p class="muted">엑셀이나 구글 시트로 열 수 있는 파일이에요. 한글도 안 깨져요.</p>
+  <div class="quick"><button class="alt" onclick="exportCsv('users')">👤 사용자</button><button class="alt" onclick="exportCsv('games')">🎮 게임</button><button class="alt" onclick="exportCsv('boards')">🏆 랭킹</button><button class="alt" onclick="exportCsv('log')">📜 기록</button></div><div id="exM" class="muted" style="margin-top:6px"></div></div>
  <div class="card"><h3>🔗 바로가기</h3><a href="/" target="_blank">🏠 첫 화면</a> · <a href="/make.html" target="_blank">🛠 올리기</a> · <a href="/editor.html" target="_blank">✏️ 편집기</a> · <a href="/chat.html" target="_blank">💬 채팅</a></div>
 </section>
 
@@ -246,7 +269,7 @@ async function bcast(){const t=$('#bctext').value.trim();if(!t)return;if(!confir
 setInterval(()=>{if(connected&&TABN==='chat'&&document.visibilityState==='visible'){cth?drawTh():loadChat()}},5000);
 async function loadMod(){
   const gs=await api('/admin/allgames');$('#modn').textContent='('+gs.length+')';
-  $('#modlist').innerHTML=gs.length?'<table>'+gs.map(g=>`<tr><td><a href="/g/${esc(g.slug)}/" target="_blank">${esc(g.name)}</a> ${g.hidden?'<b style="color:#ef5350">숨김</b>':''}<br><span class="muted">${esc(g.slug)} · ${esc(g.by||'-')} · ${(g.size/1024).toFixed(0)}KB · 신고 ${g.reports}${g.listed?' · 공개':''} · ▶ ${g.plays}</span></td><td style="white-space:nowrap"><button class="${g.featured?'':'alt'}" onclick="modAct('${esc(g.slug)}','${g.featured?'unfeature':'feature'}')" title="첫 화면 맨 위에 올리기">${g.featured?'⭐':'☆'}</button> <button onclick="modAct('${esc(g.slug)}','${g.hidden?'show':'hide'}')">${g.hidden?'복구':'숨김'}</button> <button onclick="modDel('${esc(g.slug)}')" style="background:#c62828">삭제</button></td></tr>`).join('')+'</table>':'<p class="muted">게임이 없어요.</p>'}
+  $('#modlist').innerHTML=gs.length?'<table>'+gs.map(g=>`<tr><td><a href="/g/${esc(g.slug)}/" target="_blank">${esc(g.name)}</a> ${g.hidden?'<b style="color:#ef5350">숨김</b>':''}<br><span class="muted">${esc(g.slug)} · ${esc(g.by||'-')} · ${(g.size/1024).toFixed(0)}KB · 신고 ${g.reports}${g.listed?' · 공개':''} · ▶ ${g.plays}</span></td><td style="white-space:nowrap"><button class="alt" onclick="editGame('${esc(g.slug)}')" title="이름·설명·분류 고치기">✏</button> <button class="${g.featured?'':'alt'}" onclick="modAct('${esc(g.slug)}','${g.featured?'unfeature':'feature'}')" title="첫 화면 맨 위에 올리기">${g.featured?'⭐':'☆'}</button> <button onclick="modAct('${esc(g.slug)}','${g.hidden?'show':'hide'}')">${g.hidden?'복구':'숨김'}</button> <button onclick="modDel('${esc(g.slug)}')" style="background:#c62828">삭제</button></td></tr>`).join('')+'</table>':'<p class="muted">게임이 없어요.</p>'}
 async function modAct(s,a){await api('/admin/allgames/'+s+'/'+a,{method:'POST',body:'{}'});loadMod()}
 async function modDel(s){if(confirm(s+' 게임을 삭제할까요?')){await api('/admin/allgames/'+s,{method:'DELETE'});loadMod();loadGames()}}
 async function delGame(s){if(confirm(s+' 게임을 삭제할까요?')){await api('/admin/games/'+s,{method:'DELETE'});loadGames();loadMod()}}
@@ -291,6 +314,31 @@ async function loadClean(){const c=await api('/admin/cleanup');
    +row('📜','활동 기록',`쌓인 기록 <b>${c.logs}개</b>`,c.logs,'log','지움')}
 async function doClean(act,name){if(!confirm(name+' 정리를 할까요? 되돌릴 수 없어요.'))return;const r=await api('/admin/cleanup',{method:'POST',body:JSON.stringify({action:act})});alert(r.done+'개 정리했어요');loadClean()}
 let QR=[];
+
+// ---------- 승인·정보·사용자 상세·이벤트·내보내기 ----------
+let ALLG=[];
+async function loadPend(){const l=(await api('/admin/allgames')).filter(g=>g.pending);ALLG=l;$('#pendN').textContent='('+l.length+')';
+  $('#pendList').innerHTML=l.length?'<table>'+l.map(g=>`<tr><td><b>${esc(g.name)}</b><br><span class="muted">${esc(g.slug)} · ${esc(g.by||'-')} · ${(g.size/1024).toFixed(0)}KB · ${ago(g.created)}${g.cat?' · '+esc(g.cat):''}</span>${g.desc?'<br>'+esc(g.desc):''}</td><td style="white-space:nowrap"><button class="alt" onclick="previewGame('${esc(g.slug)}')">👀</button> <button onclick="approveGame('${esc(g.slug)}')">승인</button> <button class="red" onclick="rejectGame('${esc(g.slug)}')">거절</button></td></tr>`).join('')+'</table>':'<span class="muted">기다리는 게임이 없어요 👍</span>'}
+async function previewGame(s){const r=await api('/admin/allgames/'+s+'/preview',{method:'POST',body:'{}'});window.open(r.url,'_blank')}
+async function approveGame(s){await api('/admin/allgames/'+s+'/approve',{method:'POST',body:'{}'});loadPend();api('/admin/stats').then(badges)}
+async function rejectGame(s){const why=prompt('거절하는 이유를 써 주세요 (그 친구에게 채팅으로 가요)','');if(why===null)return;await api('/admin/allgames/'+s+'/reject',{method:'POST',body:JSON.stringify({reason:why})});loadPend();api('/admin/stats').then(badges)}
+let GE=null;
+async function editGame(s){const l=await api('/admin/allgames');const g=l.find(x=>x.slug===s);if(!g)return;GE=s;$('#geName').value=g.name;$('#geDesc').value=g.desc||'';$('#geCat').value=g.cat||'';$('#geCard').hidden=false;$('#geM').textContent='';$('#geCard').scrollIntoView()}
+async function saveInfo(){await api('/admin/allgames/'+GE+'/info',{method:'POST',body:JSON.stringify({name:$('#geName').value,desc:$('#geDesc').value,cat:$('#geCat').value})});$('#geM').textContent='✅ 저장했어요';loadMod()}
+async function userDetail(id){const u=await api('/admin/studio/users/'+id);$('#ulistCard').hidden=true;$('#udCard').hidden=false;
+  $('#udBody').innerHTML=`<h3 style="margin:0">${esc(u.name)} ${u.banned?'<b style="color:#ef5350">정지</b>':''}</h3><p class="muted">${esc(u.email)}<br>가입 ${ago(u.created)} · 마지막 접속 ${u.last?ago(u.last):'기록 없음'}<br>친구 ${u.friends}명 · 나와의 메시지 ${u.msgs}개</p>
+  <h4 style="margin:10px 0 4px;color:#9fa8da">🎮 올린 게임 (${u.games.length})</h4>${u.games.length?'<table>'+u.games.map(g=>`<tr><td><a href="/g/${esc(g.slug)}/" target="_blank">${esc(g.name)}</a>${g.pending?' 🕑':''}${g.hidden?' 🙈':''}</td><td class="muted">▶ ${g.plays} · 신고 ${g.reports}</td></tr>`).join('')+'</table>':'<span class="muted">없어요</span>'}
+  <h4 style="margin:12px 0 4px;color:#9fa8da">⚠️ 경고 ${u.warns.length}/3</h4>${u.warns.length?'<table>'+u.warns.map(w=>`<tr><td>${esc(w.reason)}</td><td class="muted">${ago(w.at)}</td></tr>`).join('')+'</table>':'<span class="muted">없어요</span>'}
+  <div class="row" style="margin-top:8px"><button onclick="warnUser('${u.id}')">⚠️ 경고 주기</button><button class="alt" onclick="unwarn('${u.id}')">경고 지우기</button><button class="alt" onclick="openTh('${u.id}');tab('chat')">💬 채팅</button></div>
+  <h4 style="margin:12px 0 4px;color:#9fa8da">📝 관리자 메모 <span class="muted">(나만 보여요)</span></h4><textarea id="udNote" rows="2" maxlength="300" style="width:100%">${esc(u.note)}</textarea><button onclick="saveNote('${u.id}')" style="margin-top:4px">메모 저장</button> <span id="udM" class="muted"></span>`}
+async function warnUser(id){const why=prompt('경고 이유 (그 친구에게 채팅으로 가요. 3번 쌓이면 자동으로 정지돼요)','규칙을 지켜 주세요');if(why===null)return;const r=await api('/admin/studio/users/'+id+'/warn',{method:'POST',body:JSON.stringify({reason:why})});if(r.banned)alert('경고가 3번이라 자동으로 정지됐어요');userDetail(id)}
+async function unwarn(id){await api('/admin/studio/users/'+id+'/unwarn',{method:'POST',body:'{}'});userDetail(id)}
+async function saveNote(id){await api('/admin/studio/users/'+id+'/note',{method:'POST',body:JSON.stringify({note:$('#udNote').value})});$('#udM').textContent='✅ 저장했어요'}
+async function loadEvents(){const l=await api('/admin/events'),n=Date.now();
+  $('#evList').innerHTML=l.length?'<table>'+l.map(e=>`<tr><td><b>${esc(e.title)}</b> ${e.start<=n&&n<=e.end?'<span style="color:#81c784">진행 중</span>':n>e.end?'<span class="muted">끝남</span>':'<span class="muted">예정</span>'}<br><span class="muted">${esc(e.text||'')}${e.slug?' · 🎮 '+esc(e.slug):''} · ~${new Date(e.end+9*36e5).toISOString().slice(0,10)}</span></td><td><button class="red" onclick="delEvent('${e.id}')">삭제</button></td></tr>`).join('')+'</table>':'<span class="muted">이벤트가 없어요</span>'}
+async function addEvent(){try{await api('/admin/events',{method:'POST',body:JSON.stringify({title:$('#evTitle').value,text:$('#evText').value,slug:$('#evSlug').value.trim(),end:$('#evEnd').value})});$('#evM').textContent='✅ 이벤트를 열었어요';$('#evTitle').value=$('#evText').value=$('#evSlug').value='';loadEvents()}catch(e){$('#evM').textContent='❌ '+e.message}}
+async function delEvent(id){if(confirm('이 이벤트를 지울까요?')){await api('/admin/events/'+id,{method:'DELETE'});loadEvents()}}
+async function exportCsv(k){try{const r=await fetch('/api/admin/export/'+k,{headers:{'x-admin-key':$('#key').value}});if(!r.ok)throw new Error(r.status);const b=await r.blob(),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='gamebase-'+k+'-'+new Date().toISOString().slice(0,10)+'.csv';a.click();$('#exM').textContent='✅ 받았어요'}catch(e){$('#exM').textContent='❌ 실패 '+e.message}}
 // ---------- 패널 ----------
 function fillSet(s){$('#lmGames').value=s.maxUserGames;$('#lmMB').value=s.maxUserGameMB;$('#lmCF').value=s.maxChatFileMB;$('#lmMsg').value=s.msgPerMin;$('#lmUp').value=s.uploadsPerHour;$('#lmIp').value=s.ipRate;$('#maintMsg').value=s.maintMsg||'';$('#maintBtn').textContent=s.maintenance?'점검 끝내기':'점검 시작';$('#maintBtn').className=s.maintenance?'':'red'}
 async function saveLimits(){const s=await api('/admin/settings',{method:'PUT',body:JSON.stringify({maxUserGames:$('#lmGames').value,maxUserGameMB:$('#lmMB').value,maxChatFileMB:$('#lmCF').value,msgPerMin:$('#lmMsg').value,uploadsPerHour:$('#lmUp').value,ipRate:$('#lmIp').value})});fillSet(s);$('#lmMsgOut').textContent='✅ 저장했어요 (범위를 넘는 숫자는 무시돼요)';setTimeout(()=>$('#lmMsgOut').textContent='',3000)}
@@ -304,16 +352,16 @@ async function loadRep(){const gs=(await api('/admin/allgames')).filter(g=>g.rep
   $('#replist').innerHTML=gs.length?'<table>'+gs.map(g=>`<tr><td><a href="/g/${esc(g.slug)}/" target="_blank">${esc(g.name)}</a> ${g.hidden?'<b style="color:#ef5350">숨김</b>':''}<br><span class="muted">${esc(g.slug)} · ${esc(g.by||'-')} · 신고 ${g.reports}번</span></td><td style="white-space:nowrap"><button onclick="repAct('${esc(g.slug)}','${g.hidden?'show':'hide'}')">${g.hidden?'복구':'숨김'}</button> <button class="red" onclick="repDel('${esc(g.slug)}')">삭제</button></td></tr>`).join('')+'</table>':'<span class="muted">신고된 게임이 없어요 👍</span>'}
 async function repAct(s,a){await api('/admin/allgames/'+s+'/'+a,{method:'POST',body:'{}'});loadRep()}
 async function repDel(s){if(confirm(s+' 게임을 삭제할까요?')){await api('/admin/allgames/'+s,{method:'DELETE'});loadRep()}}
-async function loadSet(){const s=await api('/admin/settings');fillSet(s);$('#setSignup').checked=s.signupOpen;$('#setUpload').checked=s.uploadOpen;$('#setBanner').value=s.banner||'';prevBanner()}
+async function loadSet(){const s=await api('/admin/settings');fillSet(s);$('#setSignup').checked=s.signupOpen;$('#setApproval').checked=s.requireApproval;$('#setUpload').checked=s.uploadOpen;$('#setBanner').value=s.banner||'';prevBanner()}
 function prevBanner(){const v=$('#setBanner').value.trim();$('#bnPrev').textContent=v?'📣 '+v:'(지금은 배너가 없어요)'}
 async function saveBanner(){const s=await api('/admin/settings',{method:'PUT',body:JSON.stringify({banner:$('#setBanner').value})});$('#setBanner').value=s.banner||'';prevBanner();$('#bnMsg').textContent=s.banner?'✅ 첫 화면에 보여요':'✅ 배너를 지웠어요';setTimeout(()=>$('#bnMsg').textContent='',2500)}
-async function saveSet(){const s=await api('/admin/settings',{method:'PUT',body:JSON.stringify({signupOpen:$('#setSignup').checked,uploadOpen:$('#setUpload').checked})});$('#setMsg').textContent='✅ 저장했어요';setTimeout(()=>$('#setMsg').textContent='',2000)}
+async function saveSet(){const s=await api('/admin/settings',{method:'PUT',body:JSON.stringify({signupOpen:$('#setSignup').checked,uploadOpen:$('#setUpload').checked,requireApproval:$('#setApproval').checked})});$('#setMsg').textContent='✅ 저장했어요';setTimeout(()=>$('#setMsg').textContent='',2000)}
 const ago=t=>{const d=Date.now()-t,m=d/6e4;return m<1?'방금':m<60?Math.floor(m)+'분 전':m<1440?Math.floor(m/60)+'시간 전':Math.floor(m/1440)+'일 전'};
 const GROUPS=[
  {id:'status',ic:'📊',name:'현황',d:'접속·가입·인기 게임·기록',subs:[['dash','📊 대시보드'],['log','📜 활동 기록']]},
- {id:'games',ic:'🕹',name:'게임 관리',d:'올리기·숨김·삭제·추천·신고',subs:[['games','🕹 게임'],['rep','🚩 신고']]},
+ {id:'games',ic:'🕹',name:'게임 관리',d:'승인·올리기·숨김·정보·신고',subs:[['games','🕹 게임'],['pend','🕑 승인 대기'],['rep','🚩 신고']]},
  {id:'people',ic:'👥',name:'사용자 관리',d:'정지·임시 비밀번호·삭제',subs:[['users','👤 사용자']]},
- {id:'talk',ic:'💬',name:'채팅·공지',d:'메시지 답장·공지·첫 화면 배너',subs:[['chat','💬 채팅'],['banner','📣 배너 공지']]},
+ {id:'talk',ic:'💬',name:'채팅·공지',d:'메시지·공지·배너·이벤트',subs:[['chat','💬 채팅'],['banner','📣 배너 공지'],['events','🎉 이벤트']]},
  {id:'site',ic:'⚙',name:'사이트 설정',d:'가입·점검·서버 한도',subs:[['site','⚙ 가입·올리기'],['maint','🔧 점검'],['limits','📈 서버 한도']]},
  {id:'rank',ic:'🏆',name:'랭킹 관리',d:'점수 확인·부정행위 삭제',subs:[['rank','🏆 랭킹']]},
  {id:'stats',ic:'📈',name:'통계',d:'14일 가입·게임·플레이',subs:[['stats','📈 통계']]},
@@ -322,21 +370,22 @@ const GROUPS=[
  {id:'auto',ic:'💌',name:'자동 메시지',d:'환영 메시지·빠른 답장',subs:[['auto','💌 자동 메시지']]},
  {id:'clean',ic:'🧹',name:'정리 도구',d:'안 쓰는 계정·파일 청소',subs:[['clean','🧹 정리']]},
  {id:'dev',ic:'🗄',name:'데이터·백업',d:'프로젝트 DB·백업 파일',subs:[['data','🗄 데이터'],['backup','💾 백업·바로가기']]}];
-const SECTIONS=['menu','dash','log','games','rep','users','chat','banner','site','maint','limits','data','backup','rank','stats','search','sec','auto','clean'];
+const SECTIONS=['menu','dash','log','games','rep','users','chat','banner','site','maint','limits','data','backup','rank','stats','search','sec','auto','clean','pend','events'];
 let B={};
 const grpOf=k=>GROUPS.find(g=>g.subs.some(s=>s[0]===k));
-const gbadge=g=>g.id==='games'?B.reportedList:g.id==='talk'?B.unread:g.id==='site'&&B.maintenance?'점검 중':0;
+const gbadge=g=>g.id==='games'?(B.reportedList||0)+(B.pending||0):g.id==='talk'?B.unread:g.id==='site'&&B.maintenance?'점검 중':0;
 function renderMenu(){
   const al=[];if(B.maintenance)al.push(`<div class="alert"><b>🔧 점검 모드가 켜져 있어요. 관리자 말고는 사이트를 못 써요.</b><span class="sp"></span><button onclick="setMaint(false)">점검 끄기</button></div>`);
   if(B.unread)al.push(`<div class="alert" style="background:#1a2a4a"><b>💬 안 읽은 메시지 ${B.unread}개</b><span class="sp"></span><button onclick="tab('chat')">보기</button></div>`);
+  if(B.pending)al.push(`<div class="alert" style="background:#2a3a1a"><b>🕑 승인을 기다리는 새 게임 ${B.pending}개</b><span class="sp"></span><button onclick="tab('pend')">확인</button></div>`);
   if(B.reportedList)al.push(`<div class="alert" style="background:#4a2a2a"><b>🚩 확인할 신고된 게임 ${B.reportedList}개</b><span class="sp"></span><button onclick="tab('rep')">확인</button></div>`);
   $('#menuAlerts').innerHTML=al.join('');
   $('#menugrid').innerHTML=GROUPS.map(g=>{const n=gbadge(g);return `<button class="gcard" onclick="tab('${g.subs[0][0]}')"><span class="ic">${g.ic}</span><b>${g.name}</b><span class="d">${g.d}</span>${n?`<span class="bd">${n}</span>`:''}</button>`}).join('')}
 function renderSubs(k){const g=grpOf(k);$('#gname').textContent=g.ic+' '+g.name;
-  $('#subtabs').hidden=g.subs.length<2;$('#subtabs').innerHTML=g.subs.map(([id,label])=>`<button class="${id===k?'on':''}" onclick="tab('${id}')">${label}${id==='rep'&&B.reportedList?`<span class="bd">${B.reportedList}</span>`:''}</button>`).join('')}
+  $('#subtabs').hidden=g.subs.length<2;$('#subtabs').innerHTML=g.subs.map(([id,label])=>`<button class="${id===k?'on':''}" onclick="tab('${id}')">${label}${id==='rep'&&B.reportedList?`<span class="bd">${B.reportedList}</span>`:''}${id==='pend'&&B.pending?`<span class="bd">${B.pending}</span>`:''}</button>`).join('')}
 function tab(n){TABN=n;for(const k of SECTIONS)$('#s-'+k).hidden=k!==n;
   $('#nav').hidden=n==='menu';if(n==='menu'){renderMenu()}else renderSubs(n);
-  if(n==='dash')loadDash();if(n==='games'){loadGames();loadMod()}if(n==='chat')loadChat();if(n==='users')loadUsers();if(n==='data')loadData();if(n==='site'||n==='maint'||n==='limits'||n==='banner')loadSet();if(n==='rep')loadRep();if(n==='log')loadLog();if(n==='rank')loadRank();if(n==='stats')loadStats();if(n==='search')$('#sq').focus();if(n==='sec')loadSec();if(n==='auto')loadAuto();if(n==='clean')loadClean()}
+  if(n==='dash')loadDash();if(n==='games'){loadGames();loadMod()}if(n==='chat')loadChat();if(n==='users')loadUsers();if(n==='data')loadData();if(n==='site'||n==='maint'||n==='limits'||n==='banner')loadSet();if(n==='rep')loadRep();if(n==='log')loadLog();if(n==='pend')loadPend();if(n==='events')loadEvents();if(n==='rank')loadRank();if(n==='stats')loadStats();if(n==='search')$('#sq').focus();if(n==='sec')loadSec();if(n==='auto')loadAuto();if(n==='clean')loadClean()}
 async function connect(){
   const k=$('#key').value.trim();if(!k)return;$('#lmsg').textContent='연결 중…';
   try{const s0=await api('/admin/stats');localStorage.gk=k;connected=true;$('#loginbox').hidden=true;$('#panel').hidden=false;B=s0;tab('menu')}
@@ -355,9 +404,9 @@ async function loadDash(){
   $('#rSrv').innerHTML=`<table><tr><td>켜진 지</td><td>${up}</td></tr><tr><td>메모리</td><td>${v.rssMB}MB / 512MB</td></tr><tr><td>저장 방식</td><td>${esc(v.storage)}</td></tr><tr><td>게임 용량</td><td>${v.gameMB}MB</td></tr><tr><td>채팅 메시지</td><td>${v.chatMsgs}개</td></tr></table>`;
   badges(s)}
 function badges(s){B=s;if(TABN==='menu')renderMenu();else renderSubs(TABN)}
-async function loadUsers(){USERS=await api('/admin/studio/users');$('#un').textContent='('+USERS.length+'명)';drawUsers()}
+async function loadUsers(){$('#udCard').hidden=true;$('#ulistCard').hidden=false;USERS=await api('/admin/studio/users');$('#un').textContent='('+USERS.length+'명)';drawUsers()}
 function drawUsers(){const q=($('#usearch').value||'').toLowerCase(),l=USERS.filter(u=>(u.name+u.email).toLowerCase().includes(q));
-  $('#ulist').innerHTML=l.length?'<table>'+l.map(u=>`<tr><td><b>${esc(u.name)}</b>${u.banned?' <b style="color:#ef5350">정지</b>':''}<br><span class="muted">${esc(u.email)}</span></td><td class="muted">게임 ${u.games}<br>친구 ${u.friends}</td><td class="muted">${ago(u.created)}</td><td style="white-space:nowrap"><button onclick="openTh('${u.id}');tab('chat')" class="alt">💬</button> <button class="alt" title="임시 비밀번호" onclick="resetPw('${u.id}','${esc(u.name)}')">🔑</button> <button class="${u.banned?'':'alt'}" onclick="banUser('${u.id}',${u.banned?0:1})">${u.banned?'해제':'🚫'}</button> <button class="red" onclick="delUser('${u.id}','${esc(u.name)}')">삭제</button></td></tr>`).join('')+'</table>':'<span class="muted">없어요</span>'}
+  $('#ulist').innerHTML=l.length?'<table>'+l.map(u=>`<tr><td><b>${esc(u.name)}</b>${u.banned?' <b style="color:#ef5350">정지</b>':''}<br><span class="muted">${esc(u.email)}</span></td><td class="muted">게임 ${u.games}<br>친구 ${u.friends}</td><td class="muted">${ago(u.created)}</td><td style="white-space:nowrap"><button class="alt" onclick="userDetail('${u.id}')" title="자세히">🪪</button> <button onclick="openTh('${u.id}');tab('chat')" class="alt">💬</button> <button class="alt" title="임시 비밀번호" onclick="resetPw('${u.id}','${esc(u.name)}')">🔑</button> <button class="${u.banned?'':'alt'}" onclick="banUser('${u.id}',${u.banned?0:1})">${u.banned?'해제':'🚫'}</button> <button class="red" onclick="delUser('${u.id}','${esc(u.name)}')">삭제</button></td></tr>`).join('')+'</table>':'<span class="muted">없어요</span>'}
 async function banUser(id,on){if(on&&!confirm('이 사람을 정지할까요? (로그인·게임 올리기·채팅이 막혀요)'))return;await api('/admin/studio/users/'+id+'/'+(on?'ban':'unban'),{method:'POST',body:'{}'});loadUsers()}
 async function resetPw(id,name){if(!confirm(name+'의 임시 비밀번호를 만들까요? (원래 비밀번호는 못 쓰게 돼요)'))return;const r=await api('/admin/studio/users/'+id+'/password',{method:'POST',body:'{}'});prompt(name+'의 임시 비밀번호 (이 화면을 닫으면 다시 못 봐요. 복사해서 그 친구에게 알려 주세요)',r.password)}
 async function delUser(id,name){if(!confirm(name+' 계정을 삭제할까요?\n이 사람의 게임과 채팅도 모두 지워져요.'))return;await api('/admin/studio/users/'+id,{method:'DELETE'});loadUsers()}

@@ -43,7 +43,7 @@ function logout(){tok='';localStorage.removeItem('studio_tok');show()}
 async function show(){
   const on=!!tok;$('#auth').hidden=on;$('#app').hidden=!on;if(!on)return;
   $('#who').textContent='· '+(localStorage.getItem('studio_name')||'');
-  try{const gs=await call('GET','/mine');$('#mine').innerHTML=gs.length?'<table>'+gs.map(g=>`<tr><td><a href="/g/${esc(g.slug)}/" target="_blank">${esc(g.name)}</a>${g.hidden?' <b style="color:#ef5350">(숨김)</b>':''}<br><span class="muted">/g/${esc(g.slug)}/ · ${(g.size/1024).toFixed(0)}KB</span></td><td style="white-space:nowrap"><a href="/editor.html?edit=${esc(g.slug)}" style="margin-right:8px">✏️ 고치기</a><button class="red" onclick="del('${esc(g.slug)}')">삭제</button></td></tr>`).join('')+'</table>':'아직 올린 게임이 없어요.'}
+  try{const gs=await call('GET','/mine');$('#mine').innerHTML=gs.length?'<table>'+gs.map(g=>`<tr><td><a href="/g/${esc(g.slug)}/" target="_blank">${esc(g.name)}</a>${g.hidden?' <b style="color:#ef5350">(숨김)</b>':''}${g.pending?' <b style="color:#ffb74d">(🕑 승인 대기)</b>':''}<br><span class="muted">/g/${esc(g.slug)}/ · ${(g.size/1024).toFixed(0)}KB</span></td><td style="white-space:nowrap"><a href="/editor.html?edit=${esc(g.slug)}" style="margin-right:8px">✏️ 고치기</a><button class="red" onclick="del('${esc(g.slug)}')">삭제</button></td></tr>`).join('')+'</table>':'아직 올린 게임이 없어요.'}
   catch(e){if(/로그인/.test(e.message))logout();else $('#mine').textContent=e.message}}
 const b64=f=>new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result.split(',')[1]);fr.readAsDataURL(f)});
 async function up(){
