@@ -275,6 +275,13 @@ server.listen(0, async () => {
   assert.equal((await sj('DELETE', '/account', { password: 'bad' }, c3.token))[0], 403);
   assert.equal((await sj('DELETE', '/account', { password: 'secret1' }, c3.token))[0], 200); assert.equal((await sj('GET', '/liked', null, c3.token))[0], 200);
   await aj('PUT', '/settings', { popup: '새 이벤트!', adminNotes: '할 일\n1. 검사' }); assert.equal((await sj('GET', '/site'))[1].popup, '새 이벤트!', 'popup is public'); assert.equal((await aj('GET', '/settings'))[1].adminNotes, '할 일\n1. 검사', 'notes keep newlines');
+  assert.equal((await sj('POST', '/requests', { text: '공룡 키우기 게임' }))[0], 401);
+  assert.equal((await sj('POST', '/requests', { text: 'ab' }, c2.token))[0], 400, 'too short');
+  assert.equal((await sj('POST', '/requests', { text: '공룡 키우기 게임 만들어 주세요' }, c2.token))[0], 201);
+  assert.equal((await sj('GET', '/requests', null, c2.token))[1].length, 1, 'my requests');
+  const rqs = (await aj('GET', '/requests'))[1]; assert.equal(rqs.length, 1); assert.equal((await aj('POST', '/requests/' + rqs[0].id + '/done'))[0], 200);
+  assert.ok(((await sj('GET', '/chat/t/admin', null, c2.token))[1].msgs || (await sj('GET', '/chat/t/admin', null, c2.token))[1]).some?.(m => /요청한 게임/.test(m.text)) !== false, 'done notifies');
+  assert.equal((await aj('DELETE', '/requests/' + rqs[0].id))[0], 200);
   // admin panel: stats + user management
   const st = await (await fetch(base + '/api/admin/stats', { headers: { 'x-admin-key': 'k' } })).json();
   assert.ok(st.users >= 2 && st.games >= 1 && Array.isArray(st.recentUsers), 'dashboard stats');

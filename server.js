@@ -34,7 +34,7 @@ async function loadState() {
   if (!db.projects.default) newProject('default', 'default');
   if (!db.projects.studio) newProject('studio', 'studio'); // accounts of people who upload games
   db.settings = { signupOpen: true, uploadOpen: true, banner: '', maintenance: false, maintMsg: '', maxUserGames: 3, maxUserGameMB: 6, maxChatFileMB: 3, badWords: [], blockedIps: [], requireApproval: false, commentsOpen: true, reportLimit: 3, popup: '', adminNotes: '', welcomeMsg: '', quickReplies: [], msgPerMin: 20, uploadsPerHour: 10, ipRate: 300, ...(db.settings || {}) };
-  db.log = db.log || []; db.stats = db.stats || {}; db.events = db.events || []; db.comments = db.comments || {};
+  db.log = db.log || []; db.stats = db.stats || {}; db.events = db.events || []; db.comments = db.comments || {}; db.requests = db.requests || [];
   db.chat = { codes: {}, friends: {}, reqs: [], msgs: {}, blocks: {}, read: {}, bc: [], ...(db.chat || {}) };
   db.chat.files = db.chat.files || {};
   if (process.env.ADMIN_KEY) db.adminKey = process.env.ADMIN_KEY;
@@ -122,7 +122,7 @@ function emitChange(P, col, id, doc) {
 const json = (res, code, obj) => { res.writeHead(code, { 'content-type': 'application/json', 'access-control-allow-origin': '*' }); res.end(JSON.stringify(obj)); };
 const body = (req, max = 1e6) => new Promise(r => { let d = '', big = false; req.on('data', c => { if (big) return; d += c; if (d.length > max) { big = true; d = ''; } }); req.on('end', () => { if (big) return r({ __tooBig: true }); try { r(d ? JSON.parse(d) : {}); } catch { r(null); } }); });
 const ipOf = req => (process.env.TRUST_PROXY && req.headers['x-forwarded-for']?.split(',').pop().trim()) || req.socket.remoteAddress;
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css' };
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml' };
 
 
 // ---------- rate limit (fixed window, per ip) ----------
@@ -420,6 +420,19 @@ async function studio(req, res, p, admin, ip) {
     save(); return json(res, 200, { liked: i < 0, likes: g.likes.length });
   }
   if (p[2] === 'liked' && req.method === 'GET') return json(res, 200, user ? live().filter(g => (g.likes || []).includes(user.uid)).map(g => g.slug) : []);
+  if (p[2] === 'requests') { // "please make me this game" requests
+    if (!user) return json(res, 401, { error: '로그인이 필요해요' });
+    if (req.method === 'GET') return json(res, 200, db.requests.filter(r => r.uid === user.uid).map(r => ({ id: r.id, text: r.text, at: r.at, done: !!r.done })).reverse());
+    if (req.method === 'POST') {
+      if (SU(user.uid).muted) return json(res, 403, { error: '지금은 요청을 보낼 수 없어요' });
+      if (limited('rq:' + user.uid, 3, 3600000)) return json(res, 429, { error: '요청은 한 시간에 3개까지 보낼 수 있어요' });
+      const b = await body(req, 3e3), t = clean(b && b.text, 200); if (t.length < 4) return json(res, 400, { error: '어떤 게임인지 조금 더 자세히 써 주세요 (4글자 이상)' });
+      if (hasBad(t)) return json(res, 400, { error: '쓸 수 없는 말이 들어 있어요' });
+      if (db.requests.length >= 300) db.requests.shift();
+      db.requests.push({ id: crypto.randomBytes(5).toString('hex'), uid: user.uid, name: SU(user.uid).name, text: t, at: Date.now(), done: false });
+      post(user.uid, 'admin', '🎮 게임 요청: ' + t); logEv('upload', `${SU(user.uid).name} 게임 요청`); return json(res, 201, { ok: true });
+    }
+  }
   if (p[2] === 'password' && req.method === 'POST') {
     if (!user) return json(res, 401, { error: '로그인이 필요해요' });
     if (limited('pw:' + user.uid, 5, 600000)) return json(res, 429, { error: '잠시 후에 다시 해 주세요' });
@@ -574,6 +587,13 @@ const server = http.createServer(async (req, res) => {
     if (p[2] === 'security' && req.method === 'GET') return json(res, 200, { yourIp: ipOf(req), badWords: db.settings.badWords, blockedIps: db.settings.blockedIps });
     return json(res, 404, { error: 'not found' });
   }
+  if (p[1] === 'admin' && p[2] === 'requests') {
+    if (!admin) return json(res, 401, { error: 'admin key required' });
+    if (req.method === 'GET') return json(res, 200, [...db.requests].reverse());
+    const r = db.requests.find(x => x.id === p[3]); if (!r) return json(res, 404, { error: 'not found' });
+    if (req.method === 'DELETE') { db.requests.splice(db.requests.indexOf(r), 1); save(); return json(res, 200, { ok: true }); }
+    if (req.method === 'POST' && (p[4] === 'done' || p[4] === 'undo')) { const was = r.done; r.done = p[4] === 'done'; if (r.done && !was && SU(r.uid)) post('admin', r.uid, `✅ 요청한 게임("${r.text.slice(0, 40)}")을 만들었거나 확인했어요! 첫 화면에서 찾아봐요.`); save(); return json(res, 200, { ok: true }); }
+  }
   if (p[1] === 'admin' && p[2] === 'comments') {
     if (!admin) return json(res, 401, { error: 'admin key required' });
     if (req.method === 'GET') return json(res, 200, Object.entries(db.comments).flatMap(([slug, l]) => l.map(c => ({ slug, id: c.id, name: c.name, text: c.text, at: c.at }))).sort((a, z) => z.at - a.at).slice(0, 100));
@@ -616,7 +636,7 @@ const server = http.createServer(async (req, res) => {
       reported: games.filter(g => (g.reports || []).length && !g.hidden).length, unread: users.reduce((n, u) => n + unread('admin', u.id), 0), online: [...rooms.values()].reduce((n, m) => n + m.size, 0),
       recentUsers: users.sort((a, z) => z.created - a.created).slice(0, 5).map(u => ({ name: u.name, created: u.created })),
       recentGames: [...games].sort((a, z) => z.created - a.created).slice(0, 5).map(gameInfo),
-      pending: games.filter(g => g.pending).length, likes: games.reduce((n, g) => n + (g.likes || []).length, 0), comments: Object.values(db.comments).reduce((n, l) => n + l.length, 0), maintenance: db.settings.maintenance, reportedList: games.filter(g => (g.reports || []).length || g.hidden).length,
+      pending: games.filter(g => g.pending).length, requests: db.requests.filter(r => !r.done).length, likes: games.reduce((n, g) => n + (g.likes || []).length, 0), comments: Object.values(db.comments).reduce((n, l) => n + l.length, 0), maintenance: db.settings.maintenance, reportedList: games.filter(g => (g.reports || []).length || g.hidden).length,
       topGames: [...games].sort((a, z) => (z.plays || 0) - (a.plays || 0)).filter(g => g.plays).slice(0, 5).map(gameInfo), plays: games.reduce((n, g) => n + (g.plays || 0), 0),
       server: { uptime: Math.round(process.uptime()), rssMB: Math.round(process.memoryUsage().rss / 1048576), storage: pool ? 'Postgres' : '파일(재시작하면 사라질 수 있어요)', gameMB: +(games.reduce((n, g) => n + gameSize(g), 0) / 1048576).toFixed(1), chatMsgs: Object.values(db.chat.msgs).reduce((n, l) => n + l.length, 0) } });
   }
@@ -624,7 +644,7 @@ const server = http.createServer(async (req, res) => {
     if (!admin) return json(res, 401, { error: 'admin key required' });
     const games = Object.values(db.projects).flatMap(P => Object.values(P.games || {}));
     if (req.method === 'GET' && !p[4]) return json(res, 200, Object.values(db.projects.studio.users).sort((a, z) => z.created - a.created)
-      .map(u => ({ id: u.id, name: u.name, email: u.email, created: u.created, banned: !!u.banned, games: games.filter(g => g.owner === u.id).length, friends: (db.chat.friends[u.id] || []).length })));
+      .map(u => ({ id: u.id, name: u.name, email: u.email, created: u.created, last: u.last || 0, banned: !!u.banned, games: games.filter(g => g.owner === u.id).length, friends: (db.chat.friends[u.id] || []).length })));
     const tu = db.projects.studio.users[p[4]];
     if (req.method === 'GET' && tu && !p[5]) return json(res, 200, { id: tu.id, name: tu.name, email: tu.email, created: tu.created, last: tu.last || 0, banned: !!tu.banned, muted: !!tu.muted, note: tu.note || '', warns: tu.warns || [],
       friends: (db.chat.friends[tu.id] || []).length, msgs: (db.chat.msgs[tkey('admin', tu.id)] || []).length, games: games.filter(g => g.owner === tu.id).map(g => ({ ...gameInfo(g), hidden: !!g.hidden, reports: (g.reports || []).length })) });
