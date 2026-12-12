@@ -88,6 +88,7 @@ pre{background:#0b0e1a;padding:8px;border-radius:6px;overflow:auto;max-height:24
    <div style="margin-top:12px"><b>📢 모두에게 공지·광고</b><div class="row" style="margin-top:6px"><input id="bctext" placeholder="모든 사람의 '관리자' 채팅에 보여요" maxlength="500"><button onclick="bcast()" style="flex:0 0 auto">보내기</button></div><div id="bcm" class="muted"></div><div id="bclist" style="margin-top:8px"></div></div></div>
   <div id="chthread" hidden><button class="alt" onclick="closeTh()">← 목록</button> <b id="cwho"></b>
    <div id="cmsgs" style="margin:10px 0;display:flex;flex-direction:column;gap:6px;max-height:50vh;overflow:auto"></div>
+   <div id="qrchips" style="display:flex;gap:6px;overflow-x:auto;padding-bottom:6px"></div>
    <div class="row"><button class="alt" style="flex:0 0 auto" onclick="$('#cpick').click()" title="파일 보내기">📎</button><input id="cpick" type="file" hidden accept=".png,.jpg,.jpeg,.gif,.webp,.mp3,.ogg,.wav,.txt,.json,.html,.js,.css,.zip" onchange="adminFile(this)"><input id="creply" placeholder="답장" maxlength="1000" onkeydown="if(event.key==='Enter')reply()"><button onclick="reply()" style="flex:0 0 auto">보내기</button></div></div></div>
 </section>
 
@@ -136,6 +137,48 @@ pre{background:#0b0e1a;padding:8px;border-radius:6px;overflow:auto;max-height:24
  <div class="card"><h3>🔗 바로가기</h3><a href="/" target="_blank">🏠 첫 화면</a> · <a href="/make.html" target="_blank">🛠 올리기</a> · <a href="/editor.html" target="_blank">✏️ 편집기</a> · <a href="/chat.html" target="_blank">💬 채팅</a></div>
 </section>
 
+<!-- 랭킹 -->
+<section id="s-rank" hidden>
+ <div class="card" id="rkList"><h3>🏆 모든 게임의 랭킹 <span class="muted" id="rkN"></span></h3><p class="muted">점수가 이상한 사람이 있으면 눌러서 확인하고 그 점수만 지울 수 있어요.</p><div id="rkBody"></div></div>
+ <div class="card" id="rkView" hidden><button class="alt" onclick="$('#rkView').hidden=true;$('#rkList').hidden=false">← 목록</button> <b id="rkTitle"></b>
+  <div id="rkEntries" style="margin-top:8px"></div><button class="red" id="rkReset" style="margin-top:10px">🗑 이 랭킹 전부 초기화</button></div>
+</section>
+
+<!-- 통계 -->
+<section id="s-stats" hidden>
+ <div class="card"><h3>📈 최근 14일</h3><div id="stBody"></div></div>
+</section>
+
+<!-- 검색 -->
+<section id="s-search" hidden>
+ <div class="card"><h3>🔎 한 번에 찾기</h3><div class="row"><input id="sq" placeholder="사용자 이름·이메일, 게임 이름, 기록, 내 채팅 내용…" onkeydown="if(event.key==='Enter')doSearch()"><button onclick="doSearch()" style="flex:0 0 auto">검색</button></div><div id="sBody" style="margin-top:10px"></div></div>
+</section>
+
+<!-- 보안 -->
+<section id="s-sec" hidden>
+ <div class="card"><h3>🚫 금지어</h3><p class="muted">채팅 메시지, 닉네임, 게임 이름에 이 말이 들어 있으면 막아요. 띄어쓰기를 섞어도 막혀요. 쉼표(,)나 줄바꿈으로 나눠서 써요.</p>
+  <textarea id="secBad" rows="4" style="width:100%" placeholder="예: 욕설1, 욕설2"></textarea><button onclick="saveBad()" style="margin-top:6px">금지어 저장</button> <span id="secBadM" class="muted"></span></div>
+ <div class="card"><h3>⛔ 접속 막을 IP</h3><p class="muted">여기에 적은 IP에서는 사이트에 못 들어와요. 한 줄에 하나씩 써요. <b>지금 내 IP: <span id="myIp">-</span></b> (내 IP는 막을 수 없어요)</p>
+  <textarea id="secIp" rows="3" style="width:100%" placeholder="예: 1.2.3.4"></textarea><button onclick="saveIps()" style="margin-top:6px">IP 저장</button> <span id="secIpM" class="muted"></span></div>
+ <div class="card"><h3>🔓 모든 사람 로그인 풀기</h3><p class="muted">비밀번호가 유출된 것 같거나 이상한 일이 생겼을 때 써요. 모든 친구가 <b>다시 로그인</b>해야 해요. (관리자 비밀번호는 그대로예요)</p>
+  <button class="red" onclick="logoutAll()">모두 로그아웃시키기</button> <span id="secOutM" class="muted"></span></div>
+</section>
+
+<!-- 자동 메시지 -->
+<section id="s-auto" hidden>
+ <div class="card"><h3>👋 환영 메시지</h3><p class="muted">새로 가입한 사람의 <b>관리자 채팅</b>에 자동으로 도착해요. 비우면 안 보내요. (이미 가입한 사람에게는 안 가요)</p>
+  <textarea id="autoWelcome" rows="3" maxlength="300" style="width:100%" placeholder="예: 환영해요! 게임을 올리거나 만들고 싶은 게임을 말해 주세요 🎮"></textarea>
+  <button onclick="saveAuto()" style="margin-top:6px">저장</button> <span id="autoM" class="muted"></span></div>
+ <div class="card"><h3>⚡ 빠른 답장</h3><p class="muted">관리자 채팅에서 눌러서 바로 쓸 수 있는 말이에요. 한 줄에 하나씩, 10개까지 써요.</p>
+  <textarea id="autoQr" rows="5" style="width:100%" placeholder="고마워요!&#10;확인해 볼게요&#10;곧 만들어서 알려 줄게요"></textarea>
+  <button onclick="saveAuto()" style="margin-top:6px">저장</button></div>
+</section>
+
+<!-- 정리 -->
+<section id="s-clean" hidden>
+ <div class="card"><h3>🧹 정리 도구</h3><p class="muted">쓰지 않는 것을 지워서 서버를 가볍게 해요. 지우면 되돌릴 수 없어요.</p><div id="clBody"></div></div>
+</section>
+
 <!-- 데이터 -->
 <section id="s-data" hidden>
  <div class="card"><h3>🗄 프로젝트 데이터</h3><div class="row"><select id="proj" onchange="loadData()"></select><button onclick="newProj()" style="flex:0 0 auto">+ 프로젝트</button></div>
@@ -181,7 +224,9 @@ async function loadGames(){
 let cth=null;
 async function loadChat(){loadBc();const j=await api('/admin/chat/threads');$('#chn').textContent='(가입한 사람 '+j.users+'명'+(j.unread?' · 안 읽음 '+j.unread:'')+')';
   $('#chlist').innerHTML=j.threads.length?'<table>'+j.threads.map(t=>`<tr onclick="openTh('${t.id}')" style="cursor:pointer"><td><b>${esc(t.name)}</b><br><span class="muted">${esc(t.last||'대화 없음 · 눌러서 먼저 말 걸기')}</span></td><td>${t.unread?'<span style="background:#e53935;border-radius:10px;padding:2px 8px">'+t.unread+'</span>':''}</td></tr>`).join('')+'</table>':'<p class="muted">아직 가입한 사람이 없어요. 친구에게 가입해 달라고 해 보세요!</p>'}
-async function openTh(id){cth=id;$('#chview').hidden=true;$('#chthread').hidden=false;await drawTh();loadChat()}
+function drawQr(){$('#qrchips').innerHTML=QR.map((q,i)=>`<button class="alt" style="flex:0 0 auto;padding:6px 10px;font-size:13px" onclick="useQr(${i})">${esc(q.length>18?q.slice(0,18)+'…':q)}</button>`).join('')}
+function useQr(i){$('#creply').value=QR[i];$('#creply').focus()}
+async function openTh(id){api('/admin/settings').then(s=>{QR=s.quickReplies||[];drawQr()}).catch(()=>{});cth=id;$('#chview').hidden=true;$('#chthread').hidden=false;await drawTh();loadChat()}
 async function drawTh(){const j=await api('/admin/chat/t/'+cth);$('#cwho').textContent=j.with.name;$('#cmsgs').innerHTML=j.messages.map(m=>`<div style="max-width:85%;padding:7px 11px;border-radius:12px;word-break:break-word;background:${m.from==='admin'?'#3949ab':'#252b4d'};align-self:${m.from==='admin'?'flex-end':'flex-start'}">${m.file?afile(m.file):''}${m.text?esc(m.text):''}</div>`).join('')||'<p class="muted">없음</p>';loadAImgs();$('#cmsgs').scrollTop=1e9}
 const AIMG={};
 const fsz=n=>n<1048576?Math.max(1,Math.round(n/1024))+'KB':(n/1048576).toFixed(1)+'MB';
@@ -211,6 +256,41 @@ async function newProj(){const name=prompt('프로젝트 이름');if(!name)retur
 async function rule(col,k,v){const cur=__o.rules[col];cur[k]=v;await api('/admin/rules',{method:'PUT',body:JSON.stringify({col,...cur})})}
 
 
+
+// ---------- 새 칸들 ----------
+async function loadRank(){$('#rkList').hidden=false;$('#rkView').hidden=true;const l=await api('/admin/boards');$('#rkN').textContent='('+l.length+')';
+  $('#rkBody').innerHTML=l.length?'<table>'+l.map(b=>`<tr style="cursor:pointer" onclick="openBoard('${esc(b.pid)}','${esc(b.board)}')"><td><b>${esc(b.board)}</b><br><span class="muted">${esc(b.project)} · ${b.count}명</span></td><td class="muted">${b.top?'🥇 '+esc(b.top.name)+'<br>'+b.top.score:'-'}</td></tr>`).join('')+'</table>':'<span class="muted">아직 랭킹이 없어요</span>'}
+async function openBoard(pid,name){const r=await fetch(`/api/admin/board?pid=${encodeURIComponent(pid)}&name=${encodeURIComponent(name)}`,{headers:{'x-admin-key':$('#key').value}});const l=await r.json();
+  $('#rkList').hidden=true;$('#rkView').hidden=false;$('#rkTitle').textContent='🏆 '+name;
+  $('#rkEntries').innerHTML=l.length?'<table>'+l.map(e=>`<tr><td>${e.rank}</td><td>${esc(e.name)}</td><td><b>${e.score}</b></td><td class="muted">${ago(e.at)}</td><td><button class="red" onclick="delEntry('${esc(pid)}','${esc(name)}','${esc(e.uid)}')">삭제</button></td></tr>`).join('')+'</table>':'<span class="muted">비어 있어요</span>';
+  $('#rkReset').onclick=async()=>{if(confirm(name+' 랭킹을 전부 지울까요?')){await fetch(`/api/admin/board?pid=${encodeURIComponent(pid)}&name=${encodeURIComponent(name)}`,{method:'DELETE',headers:{'x-admin-key':$('#key').value}});loadRank()}}}
+async function delEntry(pid,name,uid){if(!confirm('이 점수를 지울까요?'))return;await fetch(`/api/admin/board?pid=${encodeURIComponent(pid)}&name=${encodeURIComponent(name)}&uid=${encodeURIComponent(uid)}`,{method:'DELETE',headers:{'x-admin-key':$('#key').value}});openBoard(pid,name)}
+async function loadStats(){const d=await api('/admin/daily');
+  const M=[['signups','🆕 가입','#4fc3f7'],['uploads','🎮 올라온 게임','#ffb74d'],['plays','▶ 플레이','#81c784'],['msgs','💬 메시지','#ba68c8']];
+  $('#stBody').innerHTML=M.map(([k,l,c])=>{const max=Math.max(1,...d.map(x=>x[k])),tot=d.reduce((n,x)=>n+x[k],0);
+    return `<div style="margin-bottom:18px"><div style="display:flex;justify-content:space-between"><b>${l}</b><span class="muted">14일 합계 ${tot}</span></div>
+    <div style="display:flex;align-items:flex-end;gap:3px;height:70px;margin-top:6px">${d.map(x=>`<div title="${x.day}: ${x[k]}" style="flex:1;background:${c};border-radius:3px 3px 0 0;height:${Math.max(2,x[k]/max*100)}%;opacity:${x[k]?1:.25}"></div>`).join('')}</div>
+    <div style="display:flex;justify-content:space-between;color:#8a90b0;font-size:11px"><span>${d[0].day.slice(5)}</span><span>오늘 ${d[13][k]}</span></div></div>`}).join('')}
+async function doSearch(){const q=$('#sq').value.trim();if(!q)return;const r=await api('/admin/search?q='+encodeURIComponent(q));const sec=(t,l,f)=>l.length?`<h4 style="margin:12px 0 4px;color:#9fa8da">${t} (${l.length})</h4><table>${l.map(f).join('')}</table>`:'';
+  const html=sec('👤 사용자',r.users,u=>`<tr><td><b>${esc(u.name)}</b><br><span class="muted">${esc(u.email)}</span></td><td><button class="alt" onclick="tab('users');setTimeout(()=>{$('#usearch').value='${esc(u.name)}';drawUsers()},300)">보기</button></td></tr>`)
+   +sec('🎮 게임',r.games,g=>`<tr><td><a href="/g/${esc(g.slug)}/" target="_blank">${esc(g.name)}</a><br><span class="muted">${esc(g.slug)} · ${esc(g.by||'-')}</span></td><td class="muted">▶ ${g.plays}</td></tr>`)
+   +sec('📜 기록',r.log,e=>`<tr><td>${esc(e.text)}</td><td class="muted">${ago(e.at)}</td></tr>`)
+   +sec('💬 내 채팅',r.chat,c=>`<tr style="cursor:pointer" onclick="openTh('${c.uid}');tab('chat')"><td><b>${esc(c.name)}</b> ${c.from==='admin'?'(나)':''}<br><span class="muted">${esc(c.text)}</span></td><td class="muted">${ago(c.at)}</td></tr>`);
+  $('#sBody').innerHTML=html||'<span class="muted">찾은 게 없어요</span>'}
+async function loadSec(){const s=await api('/admin/security');$('#secBad').value=s.badWords.join(', ');$('#secIp').value=s.blockedIps.join('\n');$('#myIp').textContent=s.yourIp}
+async function saveBad(){const s=await api('/admin/settings',{method:'PUT',body:JSON.stringify({badWords:$('#secBad').value})});$('#secBad').value=s.badWords.join(', ');$('#secBadM').textContent='✅ 저장했어요 ('+s.badWords.length+'개)';setTimeout(()=>$('#secBadM').textContent='',2500)}
+async function saveIps(){try{const s=await api('/admin/settings',{method:'PUT',body:JSON.stringify({blockedIps:$('#secIp').value})});$('#secIpM').textContent='✅ 저장했어요 ('+s.blockedIps.length+'개)'}catch(e){$('#secIpM').textContent='❌ '+e.message}setTimeout(()=>$('#secIpM').textContent='',3500)}
+async function logoutAll(){if(!confirm('모든 사람을 로그아웃시킬까요? 다들 다시 로그인해야 해요.'))return;await api('/admin/security/logout-all',{method:'POST',body:'{}'});$('#secOutM').textContent='✅ 모두 로그아웃됐어요'}
+async function loadAuto(){const s=await api('/admin/settings');$('#autoWelcome').value=s.welcomeMsg||'';$('#autoQr').value=(s.quickReplies||[]).join('\n')}
+async function saveAuto(){const s=await api('/admin/settings',{method:'PUT',body:JSON.stringify({welcomeMsg:$('#autoWelcome').value,quickReplies:$('#autoQr').value})});QR=s.quickReplies||[];$('#autoM').textContent='✅ 저장했어요';setTimeout(()=>$('#autoM').textContent='',2500)}
+async function loadClean(){const c=await api('/admin/cleanup');
+  const row=(ic,t,d,n,act,label)=>`<div style="display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid #2a2f50"><span style="font-size:24px">${ic}</span><div style="flex:1"><b>${t}</b><br><span class="muted">${d}</span></div><button class="red" ${n?'':'disabled style="opacity:.4"'} onclick="doClean('${act}','${t}')">${label}</button></div>`;
+  $('#clBody').innerHTML=row('👤','안 쓰는 계정',`가입한 지 30일이 지났고 게임·친구·관리자 대화가 하나도 없는 계정 <b>${c.inactiveUsers}개</b>`,c.inactiveUsers,'inactive-users','정리')
+   +row('📎','채팅 파일',`지금 저장된 파일 <b>${c.chatFiles}개</b> (${c.chatFileMB}MB) · 2주가 지나면 알아서 지워져요`,c.chatFiles,'chat-files','모두 지움')
+   +row('🚩','신고 기록','신고만 들어오고 숨겨지지 않은 게임의 신고 <b>'+c.reports+'건</b> (확인했으면 지워요)',c.reports,'reports','지움')
+   +row('📜','활동 기록',`쌓인 기록 <b>${c.logs}개</b>`,c.logs,'log','지움')}
+async function doClean(act,name){if(!confirm(name+' 정리를 할까요? 되돌릴 수 없어요.'))return;const r=await api('/admin/cleanup',{method:'POST',body:JSON.stringify({action:act})});alert(r.done+'개 정리했어요');loadClean()}
+let QR=[];
 // ---------- 패널 ----------
 function fillSet(s){$('#lmGames').value=s.maxUserGames;$('#lmMB').value=s.maxUserGameMB;$('#lmCF').value=s.maxChatFileMB;$('#lmMsg').value=s.msgPerMin;$('#lmUp').value=s.uploadsPerHour;$('#lmIp').value=s.ipRate;$('#maintMsg').value=s.maintMsg||'';$('#maintBtn').textContent=s.maintenance?'점검 끝내기':'점검 시작';$('#maintBtn').className=s.maintenance?'':'red'}
 async function saveLimits(){const s=await api('/admin/settings',{method:'PUT',body:JSON.stringify({maxUserGames:$('#lmGames').value,maxUserGameMB:$('#lmMB').value,maxChatFileMB:$('#lmCF').value,msgPerMin:$('#lmMsg').value,uploadsPerHour:$('#lmUp').value,ipRate:$('#lmIp').value})});fillSet(s);$('#lmMsgOut').textContent='✅ 저장했어요 (범위를 넘는 숫자는 무시돼요)';setTimeout(()=>$('#lmMsgOut').textContent='',3000)}
@@ -235,8 +315,14 @@ const GROUPS=[
  {id:'people',ic:'👥',name:'사용자 관리',d:'정지·임시 비밀번호·삭제',subs:[['users','👤 사용자']]},
  {id:'talk',ic:'💬',name:'채팅·공지',d:'메시지 답장·공지·첫 화면 배너',subs:[['chat','💬 채팅'],['banner','📣 배너 공지']]},
  {id:'site',ic:'⚙',name:'사이트 설정',d:'가입·점검·서버 한도',subs:[['site','⚙ 가입·올리기'],['maint','🔧 점검'],['limits','📈 서버 한도']]},
+ {id:'rank',ic:'🏆',name:'랭킹 관리',d:'점수 확인·부정행위 삭제',subs:[['rank','🏆 랭킹']]},
+ {id:'stats',ic:'📈',name:'통계',d:'14일 가입·게임·플레이',subs:[['stats','📈 통계']]},
+ {id:'search',ic:'🔎',name:'검색',d:'사용자·게임·기록 찾기',subs:[['search','🔎 검색']]},
+ {id:'sec',ic:'🛡',name:'보안',d:'금지어·IP 차단·로그인 풀기',subs:[['sec','🛡 보안']]},
+ {id:'auto',ic:'💌',name:'자동 메시지',d:'환영 메시지·빠른 답장',subs:[['auto','💌 자동 메시지']]},
+ {id:'clean',ic:'🧹',name:'정리 도구',d:'안 쓰는 계정·파일 청소',subs:[['clean','🧹 정리']]},
  {id:'dev',ic:'🗄',name:'데이터·백업',d:'프로젝트 DB·백업 파일',subs:[['data','🗄 데이터'],['backup','💾 백업·바로가기']]}];
-const SECTIONS=['menu','dash','log','games','rep','users','chat','banner','site','maint','limits','data','backup'];
+const SECTIONS=['menu','dash','log','games','rep','users','chat','banner','site','maint','limits','data','backup','rank','stats','search','sec','auto','clean'];
 let B={};
 const grpOf=k=>GROUPS.find(g=>g.subs.some(s=>s[0]===k));
 const gbadge=g=>g.id==='games'?B.reportedList:g.id==='talk'?B.unread:g.id==='site'&&B.maintenance?'점검 중':0;
@@ -250,7 +336,7 @@ function renderSubs(k){const g=grpOf(k);$('#gname').textContent=g.ic+' '+g.name;
   $('#subtabs').hidden=g.subs.length<2;$('#subtabs').innerHTML=g.subs.map(([id,label])=>`<button class="${id===k?'on':''}" onclick="tab('${id}')">${label}${id==='rep'&&B.reportedList?`<span class="bd">${B.reportedList}</span>`:''}</button>`).join('')}
 function tab(n){TABN=n;for(const k of SECTIONS)$('#s-'+k).hidden=k!==n;
   $('#nav').hidden=n==='menu';if(n==='menu'){renderMenu()}else renderSubs(n);
-  if(n==='dash')loadDash();if(n==='games'){loadGames();loadMod()}if(n==='chat')loadChat();if(n==='users')loadUsers();if(n==='data')loadData();if(n==='site'||n==='maint'||n==='limits'||n==='banner')loadSet();if(n==='rep')loadRep();if(n==='log')loadLog()}
+  if(n==='dash')loadDash();if(n==='games'){loadGames();loadMod()}if(n==='chat')loadChat();if(n==='users')loadUsers();if(n==='data')loadData();if(n==='site'||n==='maint'||n==='limits'||n==='banner')loadSet();if(n==='rep')loadRep();if(n==='log')loadLog();if(n==='rank')loadRank();if(n==='stats')loadStats();if(n==='search')$('#sq').focus();if(n==='sec')loadSec();if(n==='auto')loadAuto();if(n==='clean')loadClean()}
 async function connect(){
   const k=$('#key').value.trim();if(!k)return;$('#lmsg').textContent='연결 중…';
   try{const s0=await api('/admin/stats');localStorage.gk=k;connected=true;$('#loginbox').hidden=true;$('#panel').hidden=false;B=s0;tab('menu')}

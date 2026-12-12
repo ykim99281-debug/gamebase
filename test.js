@@ -193,6 +193,31 @@ server.listen(0, async () => {
   const lg = (await aj('GET', '/log'))[1]; assert.ok(lg.some(e => e.type === 'signup') && lg.some(e => e.type === 'upload') && lg.some(e => /점검 모드 켬/.test(e.text)), 'activity log');
   const bk = await (await fetch(base + '/api/admin/backup', { headers: { 'x-admin-key': 'k' } })).json(); assert.ok(bk.projects && !bk.adminKey && !bk.secret, 'backup has no server secrets');
   assert.equal((await fetch(base + '/api/admin/backup')).status, 401);
+  // six new panels: boards, daily stats, search, security (bad words / ip block / logout-all), auto messages, cleanup
+  await f('POST', '/boards/arena', { score: 50 }, A); await f('POST', '/boards/arena', { score: 99 }, B);
+  const bds = (await aj('GET', '/boards'))[1], ar = bds.find(x => x.board === 'arena'); assert.equal(ar.count, 2); assert.equal(ar.top.score, 99, 'boards overview');
+  const ents = await (await fetch(base + `/api/admin/board?pid=${ar.pid}&name=arena`, { headers: { 'x-admin-key': 'k' } })).json(); assert.equal(ents[0].name, 'Bob');
+  await fetch(base + `/api/admin/board?pid=${ar.pid}&name=arena&uid=${ents[0].uid}`, { method: 'DELETE', headers: { 'x-admin-key': 'k' } });
+  assert.equal((await f('GET', '/boards/arena'))[1][0].name, 'Ann', 'cheater score removed');
+  await fetch(base + `/api/admin/board?pid=${ar.pid}&name=arena`, { method: 'DELETE', headers: { 'x-admin-key': 'k' } }); assert.equal((await f('GET', '/boards/arena'))[1].length, 0, 'board reset');
+  const dly = (await aj('GET', '/daily'))[1]; assert.equal(dly.length, 14); assert.ok(dly[13].signups >= 1 && dly[13].plays >= 1 && dly[13].msgs >= 1, 'daily counters');
+  const sr = (await aj('GET', '/search?q=kid'))[1]; assert.ok(sr.users.length && sr.games.length, 'search finds users and games');
+  await aj('PUT', '/settings', { badWords: '나쁜말, 욕설', welcomeMsg: '환영해요! 게임을 올려 보세요', quickReplies: ['고마워요!', '곧 만들어 줄게요'] });
+  assert.equal((await sj('POST', '/auth/signup', { email: 'bw@x.com', password: 'secret1', name: '나 쁜말' }))[0], 400, 'bad word in nickname (spaces ignored)');
+  const [, nw] = await sj('POST', '/auth/signup', { email: 'new@x.com', password: 'secret1', name: '새친구' });
+  assert.ok((await ch('GET', '/t/admin', null, nw.token))[1].messages.some(m => m.from === 'admin' && m.text.includes('환영해요')), 'welcome message on signup');
+  assert.equal((await ch('POST', '/t/admin', { text: '이건 욕설 이에요' }, nw.token))[0], 400, 'bad word blocked in chat');
+  assert.equal((await sj('POST', '/games', { ...gp('bad-game', '나쁜말 게임') }, nw.token))[0], 400, 'bad word blocked in game name');
+  assert.deepEqual((await aj('GET', '/security'))[1].badWords, ['나쁜말', '욕설']);
+  assert.equal((await aj('PUT', '/settings', { blockedIps: ['1.2.3.4'] }))[0], 200);
+  assert.equal((await fetch(base + '/api/studio/games', { headers: { 'x-forwarded-for': '1.2.3.4' } })).status, 200, 'ip block needs TRUST_PROXY to see the header (here: unaffected)');
+  const myIp = (await aj('GET', '/security'))[1].yourIp; assert.equal((await aj('PUT', '/settings', { blockedIps: [myIp] }))[0], 400, 'cannot block yourself');
+  await aj('PUT', '/settings', { blockedIps: [], badWords: '' });
+  const cl = (await aj('GET', '/cleanup'))[1]; assert.ok('inactiveUsers' in cl && 'chatFiles' in cl, 'cleanup preview');
+  assert.equal((await aj('POST', '/cleanup', { action: 'log' }))[1].done > 0, true); assert.equal((await aj('POST', '/cleanup', { action: 'chat-files' }))[0], 200);
+  assert.equal((await aj('POST', '/cleanup', { action: 'nope' }))[0], 400);
+  assert.equal((await ch('GET', '/inbox', null, nw.token))[0], 200); await aj('POST', '/security/logout-all');
+  assert.equal((await ch('GET', '/inbox', null, nw.token))[0], 401, 'logout-all invalidates tokens');
   // admin panel: stats + user management
   const st = await (await fetch(base + '/api/admin/stats', { headers: { 'x-admin-key': 'k' } })).json();
   assert.ok(st.users >= 2 && st.games >= 1 && Array.isArray(st.recentUsers), 'dashboard stats');
