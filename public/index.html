@@ -14,22 +14,40 @@ main{max-width:900px;margin:auto;padding:16px}
 footer{padding:20px;text-align:center}
 </style></head><body>
 <header><b>🎮 GameBase</b><span class="muted">친구들이 만든 게임을 바로 해 봐요</span><span class="sp"></span><a class="btn" href="/chat.html" id="chatb">💬 채팅<span id="cb" style="display:none;background:#e53935;border-radius:10px;padding:1px 7px;margin-left:6px;font-size:12px"></span></a><a class="btn" href="/make.html">🛠 내 게임 올리기</a></header>
-<main><div id="events"></div><div id="cats" class="row" style="flex-wrap:wrap;margin-bottom:10px"></div><div id="banner" hidden style="background:#4e342e;border-radius:12px;padding:12px 14px;margin-bottom:12px"></div><div id="list" class="grid"><p class="muted">불러오는 중…</p></div></main>
+<main><div id="events"></div><div style="display:flex;gap:8px;margin-bottom:10px"><input id="q" placeholder="🔍 게임 찾기" oninput="draw()" style="flex:1;padding:10px;border-radius:8px;border:0;background:#171b2f;color:#e6e8f0;font:inherit"><select id="sort" onchange="draw()" style="padding:10px;border-radius:8px;border:0;background:#171b2f;color:#e6e8f0;font:inherit"><option value="new">최신순</option><option value="hot">인기순 ▶</option><option value="like">좋아요순 ❤️</option></select></div><div id="cats" class="row" style="flex-wrap:wrap;margin-bottom:10px"></div><div id="banner" hidden style="background:#4e342e;border-radius:12px;padding:12px 14px;margin-bottom:12px"></div><div id="list" class="grid"><p class="muted">불러오는 중…</p></div></main>
+<div id="cmBox" hidden style="position:fixed;inset:0;background:#000a;display:flex;align-items:flex-end;z-index:9"><div style="background:#171b2f;width:100%;max-width:600px;margin:auto;border-radius:16px 16px 0 0;padding:14px;max-height:80vh;overflow:auto"><div style="display:flex"><b id="cmT" style="flex:1"></b><a href="#" onclick="document.getElementById('cmBox').hidden=true;return false">닫기 ✖</a></div><div id="cmList"></div><div id="cmIn" style="display:flex;gap:6px;margin-top:10px"><input id="cmTxt" maxlength="100" placeholder="댓글 (100자까지, 예쁜 말 써요)" style="flex:1;padding:10px;border-radius:8px;border:0;background:#0f1220;color:#e6e8f0;font:inherit"><button class="btn" onclick="cmSend()">보내기</button></div><p id="cmOff" class="muted" hidden>지금은 댓글을 쉬고 있어요</p></div></div>
 <footer class="muted">이상한 게임은 🚩 신고해 주세요.</footer>
 <script>
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let ALL=[],CAT='',CATS=[];
 function chips(){document.getElementById('cats').innerHTML=CATS.length?['',...CATS].map(c=>`<button class="btn${c===CAT?'':' rep'}" onclick="setCat('${c}')">${c||'전체'}</button>`).join(''):''}
 function setCat(c){CAT=c;chips();draw()}
-function draw(){const gs=ALL.filter(g=>!CAT||g.cat===CAT);
+const TOK=localStorage.getItem('studio_tok')||'';let LIKED=[];
+const AH=()=>TOK?{authorization:'Bearer '+TOK,'content-type':'application/json'}:{'content-type':'application/json'};
+function draw(){const q=document.getElementById('q').value.trim().toLowerCase(),so=document.getElementById('sort').value;
+  const gs=ALL.filter(g=>(!CAT||g.cat===CAT)&&(!q||(g.name+' '+(g.by||'')+' '+(g.desc||'')).toLowerCase().includes(q)));
+  if(so==='hot')gs.sort((a,b)=>b.plays-a.plays);else if(so==='like')gs.sort((a,b)=>b.likes-a.likes||b.plays-a.plays);
     document.getElementById('list').innerHTML=gs.length?gs.map(g=>`<div class="card"><h3>${g.featured?'⭐ ':''}${esc(g.name)}</h3>${g.desc?`<div>${esc(g.desc)}</div>`:''}<span class="muted">${g.cat?esc(g.cat)+' · ':''}만든 사람: ${esc(g.by||'-')} · ▶ ${g.plays}회</span>
-    <div class="row"><a class="btn" href="/g/${esc(g.slug)}/">▶ 하기</a><button class="btn rep" onclick="rep('${esc(g.slug)}')">🚩</button></div></div>`).join(''):'<p class="muted">'+(CAT?'이 분류의 게임이 아직 없어요.':'아직 게임이 없어요. 첫 번째 게임을 올려 보세요!')+'</p>'}
+    <div class="row"><a class="btn" href="/g/${esc(g.slug)}/">▶ 하기</a><button class="btn rep" onclick="like('${esc(g.slug)}')">${LIKED.includes(g.slug)?'❤️':'🤍'} ${g.likes}</button><button class="btn rep" onclick="cm('${esc(g.slug)}','${esc(g.name)}')">💬 ${g.comments}</button><button class="btn rep" onclick="rep('${esc(g.slug)}')">🚩</button></div></div>`).join(''):'<p class="muted">'+(CAT?'이 분류의 게임이 아직 없어요.':'아직 게임이 없어요. 첫 번째 게임을 올려 보세요!')+'</p>'}
 async function load(){
   try{ALL=await (await fetch('/api/studio/games')).json();draw()}
   catch(e){document.getElementById('list').innerHTML='<p class="muted">불러오지 못했어요. 잠시 후 새로고침해 주세요 (서버가 깨어나는 중일 수 있어요).</p>'}}
+async function like(s){if(!TOK){if(confirm('좋아요는 로그인해야 해요. 로그인하러 갈까요?'))location.href='/make.html';return}
+  const r=await fetch('/api/studio/games/'+s+'/like',{method:'POST',headers:AH(),body:'{}'});if(!r.ok){alert('로그인이 풀렸어요. 다시 로그인해 주세요');return}
+  const j=await r.json();LIKED=LIKED.filter(x=>x!==s);if(j.liked)LIKED.push(s);ALL.find(g=>g.slug===s).likes=j.likes;draw()}
+let CS='';
+async function cm(s,n){CS=s;document.getElementById('cmT').textContent='💬 '+n;document.getElementById('cmBox').hidden=false;await cmLoad()}
+async function cmLoad(){const j=await (await fetch('/api/studio/games/'+CS+'/comments',{headers:AH()})).json();
+  document.getElementById('cmIn').hidden=!j.open;document.getElementById('cmOff').hidden=j.open;
+  document.getElementById('cmList').innerHTML=j.list.length?j.list.map(c=>`<div style="padding:8px 0;border-bottom:1px solid #2a2f50"><b>${esc(c.name)}</b> <span class="muted">${new Date(c.at).toLocaleDateString()}</span>${c.can?` <a href="#" onclick="cmDel('${c.id}');return false" class="muted">삭제</a>`:''}<div>${esc(c.text)}</div></div>`).join(''):'<p class="muted">첫 댓글을 남겨 보세요!</p>'}
+async function cmSend(){const t=document.getElementById('cmTxt');if(!TOK){if(confirm('댓글은 로그인해야 쓸 수 있어요. 로그인하러 갈까요?'))location.href='/make.html';return}
+  const r=await fetch('/api/studio/games/'+CS+'/comments',{method:'POST',headers:AH(),body:JSON.stringify({text:t.value})});const j=await r.json();if(!r.ok){alert(j.error);return}
+  t.value='';const g=ALL.find(x=>x.slug===CS);g.comments++;draw();cmLoad()}
+async function cmDel(id){await fetch('/api/studio/games/'+CS+'/comments/'+id,{method:'DELETE',headers:AH()});const g=ALL.find(x=>x.slug===CS);g.comments=Math.max(0,g.comments-1);draw();cmLoad()}
 async function rep(s){if(!confirm('이 게임을 신고할까요?'))return;await fetch('/api/studio/games/'+s+'/report',{method:'POST'});alert('신고했어요. 고마워요!')}
 fetch('/api/studio/site').then(r=>r.json()).then(s=>{CATS=s.cats||[];chips();if(s.banner){const b=document.getElementById('banner');b.textContent='📣 '+s.banner;b.hidden=false}}).catch(()=>{});
 fetch('/api/studio/events').then(r=>r.json()).then(es=>{document.getElementById('events').innerHTML=(es||[]).map(e=>`<div style="background:#1b3a2a;border-radius:12px;padding:12px 14px;margin-bottom:10px"><b>🎉 ${esc(e.title)}</b>${e.text?`<div>${esc(e.text)}</div>`:''}${e.slug?`<a class="btn" href="/g/${esc(e.slug)}/" style="margin-top:6px;display:inline-block">▶ 참여하기</a>`:''}</div>`).join('')}).catch(()=>{});
+if(TOK)fetch('/api/studio/liked',{headers:AH()}).then(r=>r.json()).then(l=>{LIKED=Array.isArray(l)?l:[];draw()}).catch(()=>{});
 load();
 (async()=>{const t=localStorage.getItem('studio_tok');if(!t)return;try{const r=await fetch('/api/studio/chat/inbox',{headers:{authorization:'Bearer '+t}});if(!r.ok)return;const j=await r.json();if(j.unread){const b=document.getElementById('cb');b.textContent=j.unread;b.style.display='inline'}}catch(e){}})();
 </script></body></html>

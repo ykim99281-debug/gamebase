@@ -244,6 +244,24 @@ server.listen(0, async () => {
   await aj('DELETE', '/events/' + evs[0].id); assert.equal((await sj('GET', '/events'))[1].length, 0);
   const csv = await fetch(base + '/api/admin/export/users', { headers: { 'x-admin-key': 'k' } }); const cb = Buffer.from(await csv.arrayBuffer()); assert.ok(csv.headers.get('content-type').includes('csv') && cb[0] === 0xEF && cb[1] === 0xBB && cb[2] === 0xBF && cb.toString('utf8').includes('Appy'), 'csv export (utf-8 with BOM)');
   assert.equal((await fetch(base + '/api/admin/export/users')).status, 401); assert.equal((await fetch(base + '/api/admin/export/nope', { headers: { 'x-admin-key': 'k' } })).status, 404);
+  // likes, comments, nickname
+  const c3 = (await sj('POST', '/auth/signup', { email: 'c3@x.com', password: 'secret1', name: 'Third' }))[1]; c2.token = (await sj('POST', '/auth/login', { email: 'c2@x.com', password: 'secret1' }))[1].token;
+  assert.equal((await sj('POST', '/games/queued/like'))[0], 401, 'like needs login');
+  assert.equal((await sj('POST', '/games/queued/like', {}, c2.token))[1].likes, 1); assert.equal((await sj('GET', '/liked', null, c2.token))[1][0], 'queued');
+  assert.equal((await sj('POST', '/games/queued/like', {}, c3.token))[1].likes, 2); assert.equal((await sj('POST', '/games/queued/like', {}, c3.token))[1].likes, 1, 'toggle off');
+  assert.equal((await sj('GET', '/games'))[1].find(g => g.slug === 'queued').likes, 1, 'likes in list');
+  assert.equal((await sj('POST', '/games/queued/comments', { text: '재밌어요' }))[0], 401);
+  assert.equal((await sj('POST', '/games/queued/comments', { text: '재밌어요!' }, c2.token))[0], 201);
+  await aj('PUT', '/settings', { badWords: ['나쁜말'] }); assert.equal((await sj('POST', '/games/queued/comments', { text: '나 쁜 말' }, c2.token))[0], 400, 'bad word in comment'); await aj('PUT', '/settings', { badWords: [] });
+  const cmt = (await sj('GET', '/games/queued/comments', null, c2.token))[1]; assert.equal(cmt.list.length, 1); assert.ok(cmt.list[0].mine && cmt.list[0].can);
+  assert.equal((await sj('GET', '/games/queued/comments', null, c3.token))[1].list[0].can, false, 'others cannot delete');
+  assert.equal((await sj('DELETE', '/games/queued/comments/' + cmt.list[0].id, null, c3.token))[0], 403);
+  await sj('POST', '/games/queued/comments', { text: '두번째' }, c2.token);
+  const ac = (await aj('GET', '/comments'))[1]; assert.equal(ac.length, 2, 'admin sees comments'); assert.equal((await aj('DELETE', '/comments/queued/' + ac[0].id))[0], 200);
+  await aj('PUT', '/settings', { commentsOpen: false }); assert.equal((await sj('POST', '/games/queued/comments', { text: 'x' }, c2.token))[0], 403, 'comments off'); await aj('PUT', '/settings', { commentsOpen: true });
+  assert.equal((await sj('DELETE', '/games/queued/comments/' + cmt.list[0].id, null, c2.token))[0], 200, 'author deletes');
+  assert.equal((await sj('POST', '/name', { name: '새별명' }, c2.token))[1].name, '새별명');
+  assert.equal((await sj('POST', '/name', { name: '' }, c2.token))[0], 400);
   // admin panel: stats + user management
   const st = await (await fetch(base + '/api/admin/stats', { headers: { 'x-admin-key': 'k' } })).json();
   assert.ok(st.users >= 2 && st.games >= 1 && Array.isArray(st.recentUsers), 'dashboard stats');
