@@ -1,44 +1,99 @@
 <!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>GameBase 관리자</title>
+<title>GameBase 관리자 패널</title>
 <style>
 [hidden]{display:none!important}
+*{box-sizing:border-box}
 body{margin:0;font:14px system-ui,sans-serif;background:#0f1220;color:#e6e8f0}
-header{padding:12px 14px;background:#171b2f;display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center}
-header .sp{flex:1 1 0;min-width:0}
-header input{flex:1 1 160px;min-width:0}
-button,a{white-space:nowrap}
-@media(max-width:600px){main{padding:12px}header .muted{display:none}.card{overflow-x:auto}}
-header b{font-size:18px;color:#ffb74d}main{padding:20px;max-width:1000px;margin:auto}
-input,select,button{box-sizing:border-box;background:#1f2440;color:#e6e8f0;border:1px solid #333a63;border-radius:6px;padding:7px 10px}
-button{cursor:pointer;background:#3949ab}button:hover{background:#4a5bd0}
+a{color:#80cbc4}.muted{color:#8a90b0}button,a{white-space:nowrap}
+input,select,button{background:#1f2440;color:#e6e8f0;border:1px solid #333a63;border-radius:8px;padding:9px 11px;font:inherit}
+button{cursor:pointer;background:#3949ab;border:0}button:hover{background:#4a5bd0}button.red{background:#c62828}button.alt{background:#2a2f50}
+.top{position:sticky;top:0;z-index:5;background:#171b2f;border-bottom:1px solid #2a2f50}
+.bar{display:flex;align-items:center;gap:10px;padding:10px 12px}.bar b{color:#ffb74d;font-size:17px}.sp{flex:1}
+.back{background:#2a2f50;color:#e6e8f0;text-decoration:none;border-radius:8px;padding:8px 12px;font-size:14px}
+.tabs{display:flex;overflow-x:auto;gap:2px;padding:0 6px}.tabs button{background:transparent;color:#8a90b0;border-radius:8px 8px 0 0;padding:11px 14px;flex:0 0 auto;border-bottom:3px solid transparent}
+.tabs button.on{color:#ffb74d;border-bottom-color:#ffb74d}.tabs .bd{background:#e53935;color:#fff;border-radius:10px;padding:1px 7px;font-size:11px;margin-left:5px}
+main{padding:14px;max-width:1000px;margin:auto}
+.card{background:#171b2f;border-radius:12px;padding:14px;margin-bottom:14px}.card h3{margin:0 0 10px;color:#9fa8da;font-size:16px}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}
-.card{background:#171b2f;border-radius:10px;padding:14px}.card h3{margin:0 0 10px;color:#9fa8da}
-table{width:100%;border-collapse:collapse}td,th{padding:5px 6px;text-align:left;border-bottom:1px solid #2a2f50;font-size:13px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:14px}
+.tile{background:#171b2f;border-radius:12px;padding:14px}.tile b{display:block;font-size:26px;color:#fff}.tile span{color:#8a90b0;font-size:13px}.tile.warn b{color:#ff8a65}
+table{width:100%;border-collapse:collapse}td,th{padding:8px 6px;text-align:left;border-bottom:1px solid #2a2f50;font-size:13px;vertical-align:middle}
 pre{background:#0b0e1a;padding:8px;border-radius:6px;overflow:auto;max-height:240px;font-size:12px}
-a{color:#80cbc4}.muted{color:#8a90b0}
+.login{max-width:420px;margin:40px auto}.login input{width:100%;margin:8px 0}
+.row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1 1 auto;min-width:0}
+.quick{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}.quick button{padding:14px 10px}
+@media(max-width:600px){main{padding:10px}.card{overflow-x:auto}}
 </style></head><body>
-<header><b>🎮 GameBase</b><span class="muted">게임용 미니 Firebase</span><span class="sp"></span>
-<input id="key" type="password" placeholder="Admin Key"><select id="proj" onchange="load()"></select><button onclick="load()">연결</button><button onclick="newProj()">+ 프로젝트</button><a href="/">🏠 홈</a> <a href="/demo.html">데모 게임 →</a><a href="/quiz.html">퀴즈 만들기 →</a></header>
-<main><p id="msg" class="muted">서버 시작 시 터미널에 출력된 Admin Key를 입력하세요.</p><div class="card" id="gcard" hidden style="margin:0 0 14px"><h3>🕹 내 게임 올리기</h3>
-<p class="muted">내가 만든 게임 파일(.html, 이미지, 소리 등)을 고르면 <b>온라인 링크</b>가 만들어져요. 게임 안에서는 <code>gb</code>로 로그인·랭킹·실시간 기능을 바로 쓸 수 있어요.</p>
-<input id="gslug" placeholder="게임 주소 (영어 소문자·숫자·-, 예: my-game)" style="width:100%;margin:4px 0">
-<input id="gname" placeholder="게임 이름" style="width:100%;margin:4px 0">
-<input id="gfiles" type="file" multiple accept=".html,.js,.css,.json,.png,.jpg,.jpeg,.gif,.webp,.svg,.mp3,.ogg,.wav,.woff2,.txt" style="width:100%;margin:4px 0">
-<label class="muted" style="display:block;margin:6px 0"><input type="checkbox" id="gtrust" checked style="width:auto"> 내가 직접 만든 게임이에요 (로그인·저장이 유지돼요)</label><label class="muted" style="display:block;margin:6px 0"><input type="checkbox" id="glist2" checked style="width:auto"> 첫 화면 게임 목록에도 보이기</label><button onclick="upGame()" style="width:100%;margin:4px 0">올리기</button><div id="gmsg" class="muted"></div><div id="glist"></div></div>
-<div class="card" id="chatcard" hidden style="margin:0 0 14px"><h3>💬 채팅 <span class="muted" id="chn"></span></h3>
-<div id="chview"><div id="chlist"></div>
-<div style="margin-top:10px"><b>📢 모두에게 공지·광고</b><div style="display:flex;gap:8px;margin-top:6px"><input id="bctext" placeholder="모든 사람의 '관리자' 채팅에 보여요" maxlength="500" style="flex:1;min-width:0"><button onclick="bcast()">보내기</button></div><div id="bcm" class="muted"></div></div></div>
-<div id="chthread" hidden><button onclick="closeTh()">← 목록</button> <b id="cwho"></b><div id="cmsgs" style="margin:10px 0;display:flex;flex-direction:column;gap:6px;max-height:300px;overflow:auto"></div><div style="display:flex;gap:8px"><input id="creply" placeholder="답장" maxlength="1000" style="flex:1;min-width:0" onkeydown="if(event.key==='Enter')reply()"><button onclick="reply()">보내기</button></div></div></div>
-<div class="card" id="modcard" hidden style="margin:0 0 14px"><h3>🛡 모든 게임 관리 <span class="muted" id="modn"></span></h3><div id="modlist"></div></div>
-<div id="out" class="grid"></div>
+<div class="top">
+ <div class="bar"><a class="back" href="/">← 사이트로 돌아가기</a><span class="sp"></span><b>🛠 관리자 패널</b></div>
+ <div class="tabs" id="tabs" hidden>
+  <button id="tb-dash" class="on" onclick="tab('dash')">📊 대시보드</button>
+  <button id="tb-games" onclick="tab('games')">🕹 게임<span class="bd" id="bd-games" hidden></span></button>
+  <button id="tb-chat" onclick="tab('chat')">💬 채팅<span class="bd" id="bd-chat" hidden></span></button>
+  <button id="tb-users" onclick="tab('users')">👤 사용자</button>
+  <button id="tb-data" onclick="tab('data')">🗄 데이터</button>
+  <button id="tb-out" onclick="logout()" style="margin-left:auto">로그아웃</button>
+ </div>
+</div>
+
+<div id="loginbox" class="login card"><h3>🔑 관리자 로그인</h3><p class="muted">Render에서 정한 <b>ADMIN_KEY</b> 비밀번호를 입력하세요.</p>
+ <input id="key" type="password" placeholder="Admin Key" autocomplete="current-password" onkeydown="if(event.key==='Enter')connect()"><button onclick="connect()" style="width:100%">연결</button><p id="lmsg" class="muted"></p></div>
+
+<main id="panel" hidden>
+<!-- 대시보드 -->
+<section id="s-dash">
+ <div class="tiles" id="tiles"></div>
+ <div class="card"><h3>⚡ 빠른 메뉴</h3><div class="quick">
+  <button onclick="tab('chat')">💬 메시지 확인</button><button onclick="tab('games')">🕹 게임 올리기</button><button onclick="tab('games');setTimeout(()=>$('#modcard').scrollIntoView(),50)">🛡 신고 확인</button><button class="alt" onclick="tab('users')">👤 사용자</button></div></div>
+ <div class="grid"><div class="card"><h3>🆕 새로 가입한 사람</h3><div id="rUsers"></div></div><div class="card"><h3>🎮 최근 올라온 게임</h3><div id="rGames"></div></div></div>
+</section>
+
+<!-- 게임 -->
+<section id="s-games" hidden>
+ <div class="card" id="gcard"><h3>🕹 내 게임 올리기</h3>
+  <p class="muted">게임 파일(.html, 이미지, 소리 등)을 고르면 <b>온라인 링크</b>가 만들어져요. 게임 안에서는 <code>gb</code>로 로그인·랭킹·실시간 기능을 쓸 수 있어요.</p>
+  <input id="gslug" placeholder="게임 주소 (영어 소문자·숫자·-, 예: my-game)" style="width:100%;margin:4px 0">
+  <input id="gname" placeholder="게임 이름" style="width:100%;margin:4px 0">
+  <input id="gfiles" type="file" multiple accept=".html,.js,.css,.json,.png,.jpg,.jpeg,.gif,.webp,.svg,.mp3,.ogg,.wav,.woff2,.txt" style="width:100%;margin:4px 0">
+  <label class="muted" style="display:block;margin:6px 0"><input type="checkbox" id="gtrust" checked style="width:auto"> 내가 직접 만든 게임이에요 (로그인·저장이 유지돼요)</label>
+  <label class="muted" style="display:block;margin:6px 0"><input type="checkbox" id="glist2" checked style="width:auto"> 첫 화면 게임 목록에도 보이기</label>
+  <button onclick="upGame()" style="width:100%;margin:4px 0">올리기</button><div id="gmsg" class="muted"></div><div id="glist"></div></div>
+ <div class="card" id="modcard"><h3>🛡 모든 게임 관리 <span class="muted" id="modn"></span></h3><div id="modlist"></div></div>
+</section>
+
+<!-- 채팅 -->
+<section id="s-chat" hidden>
+ <div class="card" id="chatcard"><h3>💬 채팅 <span class="muted" id="chn"></span></h3>
+  <div id="chview"><div id="chlist"></div>
+   <div style="margin-top:12px"><b>📢 모두에게 공지·광고</b><div class="row" style="margin-top:6px"><input id="bctext" placeholder="모든 사람의 '관리자' 채팅에 보여요" maxlength="500"><button onclick="bcast()" style="flex:0 0 auto">보내기</button></div><div id="bcm" class="muted"></div></div></div>
+  <div id="chthread" hidden><button class="alt" onclick="closeTh()">← 목록</button> <b id="cwho"></b>
+   <div id="cmsgs" style="margin:10px 0;display:flex;flex-direction:column;gap:6px;max-height:50vh;overflow:auto"></div>
+   <div class="row"><input id="creply" placeholder="답장" maxlength="1000" onkeydown="if(event.key==='Enter')reply()"><button onclick="reply()" style="flex:0 0 auto">보내기</button></div></div></div>
+</section>
+
+<!-- 사용자 -->
+<section id="s-users" hidden>
+ <div class="card"><h3>👤 가입한 사람 <span class="muted" id="un"></span></h3>
+  <input id="usearch" placeholder="이름·이메일 검색" oninput="drawUsers()" style="width:100%;margin-bottom:8px"><div id="ulist"></div></div>
+</section>
+
+<!-- 데이터 -->
+<section id="s-data" hidden>
+ <div class="card"><h3>🗄 프로젝트 데이터</h3><div class="row"><select id="proj" onchange="loadData()"></select><button onclick="newProj()" style="flex:0 0 auto">+ 프로젝트</button></div>
+  <p id="msg" class="muted"></p><p class="muted">게임에 서버 기능(gb)을 붙일 때 쓰는 프로젝트별 사용자·컬렉션·랭킹·규칙이에요.</p></div>
+ <div id="out" class="grid"></div>
+ <div class="card"><a href="/demo.html">데모 게임 →</a> · <a href="/quiz.html">퀴즈 만들기 →</a></div>
+</section>
 </main>
 <script>
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let connected=false,TABN='dash',USERS=[];
+
 const pq=()=>'project='+($('#proj').value||'default');
 async function api(p,o={}){const r=await fetch('/api'+p+(p.includes('?')?'&':'?')+pq(),{...o,headers:{'x-admin-key':$('#key').value,'content-type':'application/json'}});const j=await r.json();if(!r.ok)throw new Error(j.error);return j}
-async function load(){
-  try{const ps=await api('/admin/projects');const cur=$('#proj').value||'default';$('#proj').innerHTML=ps.map(p=>`<option value="${esc(p.id)}" ${p.id==cur?'selected':''}>${esc(p.name)}</option>`).join('');const pr=ps.find(p=>p.id==cur);const o=await api('/admin/overview');localStorage.gk=$('#key').value;$('#msg').innerHTML='연결됨 ✔ · 이 프로젝트의 API Key: <code>'+esc(pr.apiKey)+'</code> <span class=muted>(SDK: new GameBase(url, apiKey))</span>';
+async function loadData(){
+  try{const ps=await api('/admin/projects');const cur=$('#proj').value||'default';$('#proj').innerHTML=ps.map(p=>`<option value="${esc(p.id)}" ${p.id==cur?'selected':''}>${esc(p.name)}</option>`).join('');const pr=ps.find(p=>p.id==cur);const o=await api('/admin/overview');$('#msg').innerHTML='연결됨 ✔ · 이 프로젝트의 API Key: <code>'+esc(pr.apiKey)+'</code> <span class=muted>(SDK: new GameBase(url, apiKey))</span>';
   const cols=Object.keys(o.rules),opts=['public','auth','owner','none'].map(x=>`<option>${x}</option>`).join('');
   $('#out').innerHTML=`
   <div class="card"><h3>👤 사용자 (${o.users.length})</h3><table>${o.users.map(u=>`<tr><td>${esc(u.name)}</td><td class="muted">${esc(u.email)}</td></tr>`).join('')||'<tr><td class=muted>없음</td></tr>'}</table></div>
@@ -50,7 +105,7 @@ async function load(){
    <td><select onchange="rule('${esc(c)}','write',this.value)">${opts.replace(`<option>${o.rules[c].write}`,`<option selected>${o.rules[c].write}`)}</select></td></tr>`).join('')}</table>
    <p class="muted">public=누구나 · auth=로그인 · owner=작성자만 · none=차단</p></div>
   <div class="card" style="grid-column:1/-1"><h3 id="dt">데이터 보기</h3><pre id="dv">컬렉션이나 리더보드를 클릭하세요</pre></div>`;
-  window.__o=o;loadGames();loadMod();loadChat()}catch(e){$('#msg').textContent='오류: '+e.message}}
+  window.__o=o}catch(e){$('#msg').textContent='오류: '+e.message}}
 
 const b64=f=>new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result.split(',')[1]);fr.readAsDataURL(f)});
 async function upGame(){
@@ -62,19 +117,19 @@ async function upGame(){
     const url=location.origin+r.url;$('#gmsg').innerHTML='✅ 올라갔어요! <a href="'+esc(url)+'" target="_blank">'+esc(url)+'</a>';loadGames();loadMod()}
   catch(e){$('#gmsg').textContent='❌ '+e.message}}
 async function loadGames(){
-  const gs=await api('/admin/games');$('#gcard').hidden=false;
+  const gs=await api('/admin/games');
   $('#glist').innerHTML=gs.length?'<table>'+gs.map(g=>`<tr><td><a href="/g/${esc(g.slug)}/" target="_blank">${esc(g.name)}</a><br><span class="muted">/g/${esc(g.slug)}/ · ${g.files}개 · ${(g.size/1024).toFixed(0)}KB</span></td><td><button onclick="delGame('${esc(g.slug)}')" style="background:#c62828">삭제</button></td></tr>`).join('')+'</table>':'<p class="muted">아직 올린 게임이 없어요.</p>'}
 let cth=null;
-async function loadChat(){const j=await api('/admin/chat/threads');$('#chatcard').hidden=false;$('#chn').textContent='(가입한 사람 '+j.users+'명'+(j.unread?' · 안 읽음 '+j.unread:'')+')';
+async function loadChat(){const j=await api('/admin/chat/threads');$('#chn').textContent='(가입한 사람 '+j.users+'명'+(j.unread?' · 안 읽음 '+j.unread:'')+')';
   $('#chlist').innerHTML=j.threads.length?'<table>'+j.threads.map(t=>`<tr onclick="openTh('${t.id}')" style="cursor:pointer"><td><b>${esc(t.name)}</b><br><span class="muted">${esc(t.last||'대화 없음 · 눌러서 먼저 말 걸기')}</span></td><td>${t.unread?'<span style="background:#e53935;border-radius:10px;padding:2px 8px">'+t.unread+'</span>':''}</td></tr>`).join('')+'</table>':'<p class="muted">아직 가입한 사람이 없어요. 친구에게 가입해 달라고 해 보세요!</p>'}
 async function openTh(id){cth=id;$('#chview').hidden=true;$('#chthread').hidden=false;await drawTh();loadChat()}
 async function drawTh(){const j=await api('/admin/chat/t/'+cth);$('#cwho').textContent=j.with.name;$('#cmsgs').innerHTML=j.messages.map(m=>`<div style="max-width:85%;padding:7px 11px;border-radius:12px;word-break:break-word;background:${m.from==='admin'?'#3949ab':'#252b4d'};align-self:${m.from==='admin'?'flex-end':'flex-start'}">${esc(m.text)}</div>`).join('')||'<p class="muted">없음</p>';$('#cmsgs').scrollTop=1e9}
 function closeTh(){cth=null;$('#chview').hidden=false;$('#chthread').hidden=true;loadChat()}
 async function reply(){const t=$('#creply').value.trim();if(!t)return;$('#creply').value='';await api('/admin/chat/t/'+cth,{method:'POST',body:JSON.stringify({text:t})});drawTh()}
 async function bcast(){const t=$('#bctext').value.trim();if(!t)return;if(!confirm('모든 사람에게 공지를 보낼까요?'))return;await api('/admin/chat/broadcast',{method:'POST',body:JSON.stringify({text:t})});$('#bctext').value='';$('#bcm').textContent='✅ 보냈어요'}
-setInterval(()=>{if(!$('#chatcard').hidden&&document.visibilityState==='visible'){cth?drawTh():loadChat()}},5000);
+setInterval(()=>{if(connected&&TABN==='chat'&&document.visibilityState==='visible'){cth?drawTh():loadChat()}},5000);
 async function loadMod(){
-  const gs=await api('/admin/allgames');$('#modcard').hidden=false;$('#modn').textContent='('+gs.length+')';
+  const gs=await api('/admin/allgames');$('#modn').textContent='('+gs.length+')';
   $('#modlist').innerHTML=gs.length?'<table>'+gs.map(g=>`<tr><td><a href="/g/${esc(g.slug)}/" target="_blank">${esc(g.name)}</a> ${g.hidden?'<b style="color:#ef5350">숨김</b>':''}<br><span class="muted">${esc(g.slug)} · ${esc(g.by||'-')} · ${(g.size/1024).toFixed(0)}KB · 신고 ${g.reports}${g.listed?' · 공개':''}</span></td><td style="white-space:nowrap"><button onclick="modAct('${esc(g.slug)}','${g.hidden?'show':'hide'}')">${g.hidden?'복구':'숨김'}</button> <button onclick="modDel('${esc(g.slug)}')" style="background:#c62828">삭제</button></td></tr>`).join('')+'</table>':'<p class="muted">게임이 없어요.</p>'}
 async function modAct(s,a){await api('/admin/allgames/'+s+'/'+a,{method:'POST',body:'{}'});loadMod()}
 async function modDel(s){if(confirm(s+' 게임을 삭제할까요?')){await api('/admin/allgames/'+s,{method:'DELETE'});loadMod();loadGames()}}
@@ -83,5 +138,29 @@ async function docs(c){$('#dt').textContent='🗄 '+c;$('#dv').textContent=JSON.
 async function board(b){$('#dt').textContent='🏆 '+b;$('#dv').textContent=JSON.stringify(await (await fetch('/api/boards/'+b+'?'+pq()+'&admin=1',{headers:{'x-admin-key':$('#key').value}})).json(),null,1)}
 async function newProj(){const name=prompt('프로젝트 이름');if(!name)return;const p=await api('/admin/projects',{method:'POST',body:JSON.stringify({name})});$('#proj').innerHTML+=`<option value="${p.id}">${esc(p.name)}</option>`;$('#proj').value=p.id;load()}
 async function rule(col,k,v){const cur=__o.rules[col];cur[k]=v;await api('/admin/rules',{method:'PUT',body:JSON.stringify({col,...cur})})}
-if(localStorage.gk){$('#key').value=localStorage.gk;load()}
+
+
+// ---------- 패널 ----------
+const ago=t=>{const d=Date.now()-t,m=d/6e4;return m<1?'방금':m<60?Math.floor(m)+'분 전':m<1440?Math.floor(m/60)+'시간 전':Math.floor(m/1440)+'일 전'};
+function tab(n){TABN=n;for(const k of ['dash','games','chat','users','data']){$('#s-'+k).hidden=k!==n;$('#tb-'+k).className=k===n?'on':''}
+  if(n==='dash')loadDash();if(n==='games'){loadGames();loadMod()}if(n==='chat')loadChat();if(n==='users')loadUsers();if(n==='data')loadData()}
+async function connect(){
+  const k=$('#key').value.trim();if(!k)return;$('#lmsg').textContent='연결 중…';
+  try{await api('/admin/stats');localStorage.gk=k;connected=true;$('#loginbox').hidden=true;$('#panel').hidden=false;$('#tabs').hidden=false;tab('dash')}
+  catch(e){$('#lmsg').textContent='❌ '+(/admin key/.test(e.message)?'비밀번호가 맞지 않아요':e.message)}}
+function logout(){localStorage.removeItem('gk');location.reload()}
+async function loadDash(){
+  const s=await api('/admin/stats');
+  $('#tiles').innerHTML=[['👤','가입한 사람',s.users],['🎮','공개 게임',s.listed],['🚩','신고된 게임',s.reported,s.reported],['🙈','숨긴 게임',s.hidden,s.hidden],['💬','안 읽은 메시지',s.unread,s.unread],['🟢','지금 접속',s.online]]
+    .map(([i,l,n,w])=>`<div class="tile ${w?'warn':''}"><b>${n}</b><span>${i} ${l}</span></div>`).join('');
+  $('#rUsers').innerHTML=s.recentUsers.length?'<table>'+s.recentUsers.map(u=>`<tr><td>${esc(u.name)}</td><td class="muted">${ago(u.created)}</td></tr>`).join('')+'</table>':'<span class="muted">아직 없어요</span>';
+  $('#rGames').innerHTML=s.recentGames.length?'<table>'+s.recentGames.map(g=>`<tr><td><a href="/g/${esc(g.slug)}/" target="_blank">${esc(g.name)}</a></td><td class="muted">${esc(g.by||'-')} · ${ago(g.created)}</td></tr>`).join('')+'</table>':'<span class="muted">아직 없어요</span>';
+  badges(s)}
+function badges(s){const set=(id,n)=>{const e=$(id);e.hidden=!n;e.textContent=n};set('#bd-chat',s.unread);set('#bd-games',s.reported+s.hidden)}
+async function loadUsers(){USERS=await api('/admin/studio/users');$('#un').textContent='('+USERS.length+'명)';drawUsers()}
+function drawUsers(){const q=($('#usearch').value||'').toLowerCase(),l=USERS.filter(u=>(u.name+u.email).toLowerCase().includes(q));
+  $('#ulist').innerHTML=l.length?'<table>'+l.map(u=>`<tr><td><b>${esc(u.name)}</b><br><span class="muted">${esc(u.email)}</span></td><td class="muted">게임 ${u.games}<br>친구 ${u.friends}</td><td class="muted">${ago(u.created)}</td><td style="white-space:nowrap"><button onclick="openTh('${u.id}');tab('chat')" class="alt">💬</button> <button class="red" onclick="delUser('${u.id}','${esc(u.name)}')">삭제</button></td></tr>`).join('')+'</table>':'<span class="muted">없어요</span>'}
+async function delUser(id,name){if(!confirm(name+' 계정을 삭제할까요?\n이 사람의 게임과 채팅도 모두 지워져요.'))return;await api('/admin/studio/users/'+id,{method:'DELETE'});loadUsers()}
+setInterval(()=>{if(connected&&document.visibilityState==='visible')api('/admin/stats').then(s=>{badges(s);if(TABN==='dash')loadDash()}).catch(()=>{})},10000);
+if(localStorage.gk){$('#key').value=localStorage.gk;connect()}
 </script></body></html>

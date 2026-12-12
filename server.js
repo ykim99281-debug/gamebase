@@ -382,6 +382,31 @@ const server = http.createServer(async (req, res) => {
     if (p[2] === 'auth') { p.splice(1, 1); forced = db.projects.studio; } // /api/studio/auth/* = normal auth, on the studio project
     else return studio(req, res, p, admin, ip).catch(e => { console.error(e); res.headersSent || json(res, 500, { error: 'server error' }); });
   }
+  if (p[1] === 'admin' && p[2] === 'stats' && req.method === 'GET') { // dashboard numbers
+    if (!admin) return json(res, 401, { error: 'admin key required' });
+    const games = Object.values(db.projects).flatMap(P => Object.values(P.games || {})), users = Object.values(db.projects.studio.users);
+    return json(res, 200, { users: users.length, games: games.length, listed: games.filter(g => g.listed && !g.hidden).length, hidden: games.filter(g => g.hidden).length,
+      reported: games.filter(g => (g.reports || []).length && !g.hidden).length, unread: users.reduce((n, u) => n + unread('admin', u.id), 0), online: [...rooms.values()].reduce((n, m) => n + m.size, 0),
+      recentUsers: users.sort((a, z) => z.created - a.created).slice(0, 5).map(u => ({ name: u.name, created: u.created })),
+      recentGames: games.sort((a, z) => z.created - a.created).slice(0, 5).map(gameInfo) });
+  }
+  if (p[1] === 'admin' && p[2] === 'studio' && p[3] === 'users') { // creator accounts: list / delete (with their games and chats)
+    if (!admin) return json(res, 401, { error: 'admin key required' });
+    const games = Object.values(db.projects).flatMap(P => Object.values(P.games || {}));
+    if (req.method === 'GET') return json(res, 200, Object.values(db.projects.studio.users).sort((a, z) => z.created - a.created)
+      .map(u => ({ id: u.id, name: u.name, email: u.email, created: u.created, games: games.filter(g => g.owner === u.id).length, friends: (db.chat.friends[u.id] || []).length })));
+    if (req.method === 'DELETE' && p[4] && db.projects.studio.users[p[4]]) {
+      const id = p[4];
+      for (const g of games.filter(g => g.owner === id)) await dropGame(g.slug);
+      delete db.projects.studio.users[id]; delete db.chat.codes[id]; delete db.chat.friends[id]; delete db.chat.blocks[id]; delete db.chat.read[id];
+      for (const k of Object.keys(db.chat.friends)) db.chat.friends[k] = db.chat.friends[k].filter(x => x !== id);
+      for (const k of Object.keys(db.chat.blocks)) db.chat.blocks[k] = db.chat.blocks[k].filter(x => x !== id);
+      db.chat.reqs = db.chat.reqs.filter(r => r.from !== id && r.to !== id);
+      for (const k of Object.keys(db.chat.msgs)) if (k.split('|').includes(id)) delete db.chat.msgs[k];
+      save(); return json(res, 200, { ok: true });
+    }
+    return json(res, 404, { error: 'not found' });
+  }
   if (p[1] === 'admin' && p[2] === 'chat') return admin ? adminChat(req, res, p).catch(e => { console.error(e); res.headersSent || json(res, 500, { error: 'server error' }); }) : json(res, 401, { error: 'admin key required' });
   if (p[1] === 'admin' && p[2] === 'allgames') { // every game on the server (admin only): list, hide/show, delete
     if (!admin) return json(res, 401, { error: 'admin key required' });

@@ -139,5 +139,14 @@ server.listen(0, async () => {
   assert.equal((await ch('POST', '/block/' + c1id, {}, c2.token))[0], 200);
   assert.equal((await ch('POST', '/t/' + c2id, { text: 'again' }, c1.token))[0], 403, 'blocked');
   assert.equal((await ch('GET', '/inbox'))[0], 401, 'chat needs login');
+  // admin panel: stats + user management
+  const st = await (await fetch(base + '/api/admin/stats', { headers: { 'x-admin-key': 'k' } })).json();
+  assert.ok(st.users >= 2 && st.games >= 1 && Array.isArray(st.recentUsers), 'dashboard stats');
+  assert.equal((await fetch(base + '/api/admin/stats')).status, 401, 'stats need admin key');
+  const au = await (await fetch(base + '/api/admin/studio/users', { headers: { 'x-admin-key': 'k' } })).json();
+  assert.ok(au.find(u => u.id === c1id).games >= 1, 'user list shows game count');
+  assert.equal((await fetch(base + '/api/admin/studio/users/' + c1id, { method: 'DELETE', headers: { 'x-admin-key': 'k' } })).status, 200);
+  assert.equal((await sj('POST', '/auth/login', { email: 'c1@x.com', password: 'secret1' }))[0], 401, 'deleted user cannot log in');
+  assert.equal((await fetch(base + '/g/kid-four/')).status, 404, 'deleted user games removed');
   console.log('ALL TESTS PASSED'); process.exit(0);
 });
