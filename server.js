@@ -33,9 +33,10 @@ async function loadState() {
   }
   if (!db.projects.default) newProject('default', 'default');
   if (!db.projects.studio) newProject('studio', 'studio'); // accounts of people who upload games
-  db.settings = { signupOpen: true, uploadOpen: true, banner: '', maintenance: false, maintMsg: '', maxUserGames: 3, maxUserGameMB: 6, msgPerMin: 20, uploadsPerHour: 10, ipRate: 300, ...(db.settings || {}) };
+  db.settings = { signupOpen: true, uploadOpen: true, banner: '', maintenance: false, maintMsg: '', maxUserGames: 3, maxUserGameMB: 6, maxChatFileMB: 3, msgPerMin: 20, uploadsPerHour: 10, ipRate: 300, ...(db.settings || {}) };
   db.log = db.log || [];
   db.chat = { codes: {}, friends: {}, reqs: [], msgs: {}, blocks: {}, read: {}, bc: [], ...(db.chat || {}) };
+  db.chat.files = db.chat.files || {};
   if (process.env.ADMIN_KEY) db.adminKey = process.env.ADMIN_KEY;
   save();
 }
@@ -63,6 +64,11 @@ async function blobGet(slug, id) {
   else try { buf = fs.readFileSync(path.join(GAMES_DIR, slug, id)); } catch {}
   if (buf && buf.length < 8e6) { blobCache.set(ck, buf); cacheBytes += buf.length; for (const [k, v] of blobCache) { if (cacheBytes <= 24e6) break; blobCache.delete(k); cacheBytes -= v.length; } }
   return buf;
+}
+async function blobDelOne(slug, id) {
+  const ck = slug + '/' + id, v = blobCache.get(ck); if (v) { blobCache.delete(ck); cacheBytes -= v.length; }
+  if (pool) await pool.query('delete from gamebase_blobs where slug = $1 and id = $2', [slug, id]).catch(() => {});
+  else fs.rmSync(path.join(GAMES_DIR, slug, id), { force: true });
 }
 async function blobDel(slug) {
   for (const [k, v] of blobCache) if (k.startsWith(slug + '/')) { blobCache.delete(k); cacheBytes -= v.length; }
@@ -251,24 +257,54 @@ function thread(me, other) { // me/other are uids or 'admin'; the admin thread a
     const joined = SU(me === 'admin' ? other : me)?.created || 0;
     list = [...list, ...db.chat.bc.filter(b => b.at >= joined).map(b => ({ from: 'admin', text: b.text, at: b.at, bc: true }))].sort((a, z) => a.at - z.at);
   }
-  return list;
+  return list.map(m => m.file ? { ...m, file: { ...m.file, gone: !db.chat.files[m.file.id] } } : m);
 }
 const unread = (me, other) => thread(me, other).filter(m => m.from === other && m.at > ((db.chat.read[me] || {})[other] || 0)).length;
 const markRead = (me, other) => { (db.chat.read[me] ||= {})[other] = Date.now(); save(); };
 function post(from, to, text) {
   const k = tkey(from, to), l = db.chat.msgs[k] ||= []; l.push({ from, text, at: Date.now() }); if (l.length > 200) l.splice(0, l.length - 200); save();
 }
+const CHAT_FILE_TYPES = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp',
+  '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.wav': 'audio/wav', '.txt': 'text/plain', '.json': 'application/json', '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.zip': 'application/zip' };
+const IMG_RE = /^image\//;
+const lastText = m => m ? (m.file ? '📎 ' + m.file.name : m.text).slice(0, 40) : '';
+async function sendChatFile(res, from, to, b, maxMB) { // stores the file, then posts a message that points at it
+  const name = String(b.name || '').replace(/[\\/]/g, '_').slice(0, 80), ext = path.extname(name).toLowerCase();
+  if (!name || !CHAT_FILE_TYPES[ext]) return json(res, 400, { error: '보낼 수 없는 파일이에요 (사진·소리·글자·게임 파일(.html .zip)만 돼요)' });
+  const buf = Buffer.from(String(b.data || ''), 'base64');
+  if (!buf.length) return json(res, 400, { error: '빈 파일이에요' });
+  if (buf.length > maxMB * 1048576) return json(res, 413, { error: `파일은 ${maxMB}MB까지 보낼 수 있어요` });
+  const id = crypto.randomUUID(); await blobPut('_chat', id, buf);
+  db.chat.files[id] = { a: from, b: to, name, type: CHAT_FILE_TYPES[ext], size: buf.length, at: Date.now() };
+  const k = tkey(from, to), l = db.chat.msgs[k] ||= []; l.push({ from, text: clean(b.text, 200), at: Date.now(), file: { id, name, type: CHAT_FILE_TYPES[ext], size: buf.length } });
+  if (l.length > 200) l.splice(0, l.length - 200); save(); return json(res, 201, { ok: true });
+}
+async function serveChatFile(res, id, me) { // me = uid, or 'admin'
+  const m = db.chat.files[id]; if (!m || (me !== 'admin' && m.a !== me && m.b !== me)) return json(res, 404, { error: 'not found' });
+  const buf = await blobGet('_chat', id); if (!buf) return json(res, 404, { error: 'not found' });
+  const img = IMG_RE.test(m.type), h = { 'content-type': img ? m.type : 'application/octet-stream', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; sandbox", 'content-length': buf.length, 'cache-control': 'private, max-age=3600',
+    'content-disposition': (img ? 'inline' : 'attachment') + `; filename*=UTF-8''${encodeURIComponent(m.name)}` };
+  res.writeHead(200, h); res.end(buf);
+}
+setInterval(async () => { const old = Date.now() - 14 * 864e5; for (const [id, m] of Object.entries(db.chat?.files || {})) if (m.at < old) { delete db.chat.files[id]; await blobDelOne('_chat', id); } }, 36e5).unref(); // chat files vanish after 14 days
 const clean = (t, max) => String(t || '').replace(/\s+/g, ' ').trim().slice(0, max);
 async function chat(req, res, p, user, ip) { // /api/studio/chat/...
   if (!user) return json(res, 401, { error: '로그인이 필요해요' });
-  const me = user.uid, b = req.method === 'GET' ? {} : await body(req, 4e4); if (!b || b.__tooBig) return json(res, 400, { error: 'invalid json' });
+  const me = user.uid, big = p[3] === 't' && p[5] === 'file', b = req.method === 'GET' ? {} : await body(req, big ? Math.round(db.settings.maxChatFileMB * 1.4 * 1048576) + 1e5 : 4e4); if (!b) return json(res, 400, { error: 'invalid json' }); if (b.__tooBig) return json(res, 413, { error: big ? `파일은 ${db.settings.maxChatFileMB}MB까지 보낼 수 있어요` : 'too large' });
   const other = p[4];
   if (p[3] === 'inbox') {
     const ids = ['admin', ...(db.chat.friends[me] || [])].filter(id => id === 'admin' || SU(id));
-    const th = ids.map(id => { const l = thread(me, id), last = l[l.length - 1]; return { id, name: nameOf(id), last: last ? last.text.slice(0, 40) : '', at: last?.at || 0, unread: unread(me, id) }; })
+    const th = ids.map(id => { const l = thread(me, id), last = l[l.length - 1]; return { id, name: nameOf(id), last: lastText(last), at: last?.at || 0, unread: unread(me, id) }; })
       .sort((a, z) => (a.id === 'admin' ? -1 : z.id === 'admin' ? 1 : z.at - a.at));
     const reqs = db.chat.reqs.filter(r => r.to === me && SU(r.from)).map(r => ({ id: r.from, name: nameOf(r.from) }));
     return json(res, 200, { threads: th, requests: reqs, code: myCode(me), unread: th.reduce((n, t) => n + t.unread, 0) });
+  }
+  if (p[3] === 'file' && other && req.method === 'GET') return serveChatFile(res, other, me);
+  if (p[3] === 't' && other && p[5] === 'file' && req.method === 'POST') { // send a file
+    if (other !== 'admin' && !SU(other)) return json(res, 404, { error: 'not found' });
+    if (!areFriends(me, other) || isBlocked(me, other)) return json(res, 403, { error: '보낼 수 없어요' });
+    if (limited('cfile:' + me, 10, 3600000)) return json(res, 429, { error: '파일은 1시간에 10개까지 보낼 수 있어요' });
+    return sendChatFile(res, me, other, b, db.settings.maxChatFileMB);
   }
   if (p[3] === 't' && other) {
     if (other !== 'admin' && !SU(other)) return json(res, 404, { error: 'not found' });
@@ -309,9 +345,12 @@ async function chat(req, res, p, user, ip) { // /api/studio/chat/...
   json(res, 404, { error: 'not found' });
 }
 async function adminChat(req, res, p) { // /api/admin/chat/... (admin key)
-  const b = req.method === 'GET' ? {} : await body(req, 4e4); if (!b || b.__tooBig) return json(res, 400, { error: 'invalid json' });
+  const big = p[3] === 't' && p[5] === 'file', b = req.method === 'GET' ? {} : await body(req, big ? Math.round(db.settings.maxChatFileMB * 1.4 * 1048576) + 1e5 : 4e4);
+  if (!b) return json(res, 400, { error: 'invalid json' }); if (b.__tooBig) return json(res, 413, { error: big ? `파일은 ${db.settings.maxChatFileMB}MB까지 보낼 수 있어요` : 'too large' });
+  if (p[3] === 'file' && p[4] && req.method === 'GET') return serveChatFile(res, p[4], 'admin');
+  if (p[3] === 't' && p[4] && p[5] === 'file' && req.method === 'POST' && SU(p[4])) return sendChatFile(res, 'admin', p[4], b, db.settings.maxChatFileMB);
   if (p[3] === 'threads' && req.method === 'GET') {
-    const users = Object.values(db.projects.studio.users), withMsgs = users.map(u => { const l = thread('admin', u.id).filter(m => !m.bc), last = l[l.length - 1]; return { id: u.id, name: u.name, last: last ? (last.from === 'admin' ? '나: ' : '') + last.text.slice(0, 40) : '', at: last?.at || 0, unread: unread('admin', u.id) }; });
+    const users = Object.values(db.projects.studio.users), withMsgs = users.map(u => { const l = thread('admin', u.id).filter(m => !m.bc), last = l[l.length - 1]; return { id: u.id, name: u.name, last: last ? (last.from === 'admin' ? '나: ' : '') + lastText(last) : '', at: last?.at || 0, unread: unread('admin', u.id) }; });
     return json(res, 200, { users: users.length, threads: withMsgs.sort((a, z) => (z.at - a.at) || a.name.localeCompare(z.name)), unread: withMsgs.reduce((n, t) => n + t.unread, 0) });
   }
   if (p[3] === 't' && p[4] && SU(p[4])) {
@@ -411,7 +450,7 @@ const server = http.createServer(async (req, res) => {
       if ('maintenance' in nb && !!nb.maintenance !== db.settings.maintenance) { db.settings.maintenance = !!nb.maintenance; logEv('admin', '점검 모드 ' + (db.settings.maintenance ? '켬' : '끔')); }
       if ('maintMsg' in nb) db.settings.maintMsg = clean(nb.maintMsg, 200);
       const num = (k, lo, hi) => { if (k in nb) { const v = Math.round(+nb[k]); if (v >= lo && v <= hi) db.settings[k] = v; } };
-      num('maxUserGames', 1, 20); num('maxUserGameMB', 1, 20); num('msgPerMin', 5, 120); num('uploadsPerHour', 1, 60); num('ipRate', 60, 3000);
+      num('maxChatFileMB', 1, 10); num('maxUserGames', 1, 20); num('maxUserGameMB', 1, 20); num('msgPerMin', 5, 120); num('uploadsPerHour', 1, 60); num('ipRate', 60, 3000);
       logEv('admin', '설정을 바꿨어요'); save(); }
     return json(res, 200, db.settings);
   }

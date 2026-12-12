@@ -83,7 +83,7 @@ pre{background:#0b0e1a;padding:8px;border-radius:6px;overflow:auto;max-height:24
    <div style="margin-top:12px"><b>📢 모두에게 공지·광고</b><div class="row" style="margin-top:6px"><input id="bctext" placeholder="모든 사람의 '관리자' 채팅에 보여요" maxlength="500"><button onclick="bcast()" style="flex:0 0 auto">보내기</button></div><div id="bcm" class="muted"></div><div id="bclist" style="margin-top:8px"></div></div></div>
   <div id="chthread" hidden><button class="alt" onclick="closeTh()">← 목록</button> <b id="cwho"></b>
    <div id="cmsgs" style="margin:10px 0;display:flex;flex-direction:column;gap:6px;max-height:50vh;overflow:auto"></div>
-   <div class="row"><input id="creply" placeholder="답장" maxlength="1000" onkeydown="if(event.key==='Enter')reply()"><button onclick="reply()" style="flex:0 0 auto">보내기</button></div></div></div>
+   <div class="row"><button class="alt" style="flex:0 0 auto" onclick="$('#cpick').click()" title="파일 보내기">📎</button><input id="cpick" type="file" hidden accept=".png,.jpg,.jpeg,.gif,.webp,.mp3,.ogg,.wav,.txt,.json,.html,.js,.css,.zip" onchange="adminFile(this)"><input id="creply" placeholder="답장" maxlength="1000" onkeydown="if(event.key==='Enter')reply()"><button onclick="reply()" style="flex:0 0 auto">보내기</button></div></div></div>
 </section>
 
 <!-- 사용자 -->
@@ -105,6 +105,7 @@ pre{background:#0b0e1a;padding:8px;border-radius:6px;overflow:auto;max-height:24
   <table>
    <tr><td>한 사람이 올릴 수 있는 게임 수</td><td><input id="lmGames" type="number" min="1" max="20" style="width:80px"> 개 <span class="muted">(1~20)</span></td></tr>
    <tr><td>게임 하나 크기 제한</td><td><input id="lmMB" type="number" min="1" max="20" style="width:80px"> MB <span class="muted">(1~20)</span></td></tr>
+   <tr><td>채팅 파일 하나 크기</td><td><input id="lmCF" type="number" min="1" max="10" style="width:80px"> MB <span class="muted">(1~10)</span></td></tr>
    <tr><td>1분에 보낼 수 있는 채팅</td><td><input id="lmMsg" type="number" min="5" max="120" style="width:80px"> 개 <span class="muted">(5~120)</span></td></tr>
    <tr><td>1시간에 올릴 수 있는 횟수</td><td><input id="lmUp" type="number" min="1" max="60" style="width:80px"> 번 <span class="muted">(1~60)</span></td></tr>
    <tr><td>한 곳(IP)에서 1분에 요청</td><td><input id="lmIp" type="number" min="60" max="3000" style="width:80px"> 번 <span class="muted">(60~3000)</span></td></tr>
@@ -159,7 +160,17 @@ let cth=null;
 async function loadChat(){loadBc();const j=await api('/admin/chat/threads');$('#chn').textContent='(가입한 사람 '+j.users+'명'+(j.unread?' · 안 읽음 '+j.unread:'')+')';
   $('#chlist').innerHTML=j.threads.length?'<table>'+j.threads.map(t=>`<tr onclick="openTh('${t.id}')" style="cursor:pointer"><td><b>${esc(t.name)}</b><br><span class="muted">${esc(t.last||'대화 없음 · 눌러서 먼저 말 걸기')}</span></td><td>${t.unread?'<span style="background:#e53935;border-radius:10px;padding:2px 8px">'+t.unread+'</span>':''}</td></tr>`).join('')+'</table>':'<p class="muted">아직 가입한 사람이 없어요. 친구에게 가입해 달라고 해 보세요!</p>'}
 async function openTh(id){cth=id;$('#chview').hidden=true;$('#chthread').hidden=false;await drawTh();loadChat()}
-async function drawTh(){const j=await api('/admin/chat/t/'+cth);$('#cwho').textContent=j.with.name;$('#cmsgs').innerHTML=j.messages.map(m=>`<div style="max-width:85%;padding:7px 11px;border-radius:12px;word-break:break-word;background:${m.from==='admin'?'#3949ab':'#252b4d'};align-self:${m.from==='admin'?'flex-end':'flex-start'}">${esc(m.text)}</div>`).join('')||'<p class="muted">없음</p>';$('#cmsgs').scrollTop=1e9}
+async function drawTh(){const j=await api('/admin/chat/t/'+cth);$('#cwho').textContent=j.with.name;$('#cmsgs').innerHTML=j.messages.map(m=>`<div style="max-width:85%;padding:7px 11px;border-radius:12px;word-break:break-word;background:${m.from==='admin'?'#3949ab':'#252b4d'};align-self:${m.from==='admin'?'flex-end':'flex-start'}">${m.file?afile(m.file):''}${m.text?esc(m.text):''}</div>`).join('')||'<p class="muted">없음</p>';loadAImgs();$('#cmsgs').scrollTop=1e9}
+const AIMG={};
+const fsz=n=>n<1048576?Math.max(1,Math.round(n/1024))+'KB':(n/1048576).toFixed(1)+'MB';
+function afile(f){if(f.gone)return `<span class="muted">📎 ${esc(f.name)} (사라진 파일)</span><br>`;
+  if(/^image\//.test(f.type))return `<img data-fid="${f.id}" src="${AIMG[f.id]||''}" style="max-width:100%;max-height:240px;border-radius:8px;display:block;margin:2px 0" onclick="adl('${f.id}','${esc(f.name)}')">`;
+  return `<button class="alt" onclick="adl('${f.id}','${esc(f.name)}')" style="text-align:left">📎 ${esc(f.name)}<br><span class="muted">${fsz(f.size)} · 받기</span></button><br>`}
+async function agetFile(id){const r=await fetch('/api/admin/chat/file/'+id,{headers:{'x-admin-key':$('#key').value}});if(!r.ok)throw new Error('파일을 받을 수 없어요');return r.blob()}
+async function adl(id,name){try{const b=await agetFile(id),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;a.click()}catch(e){alert(e.message)}}
+async function loadAImgs(){for(const im of document.querySelectorAll('#cmsgs img[data-fid]')){const id=im.dataset.fid;if(AIMG[id]){im.src=AIMG[id];continue}try{AIMG[id]=URL.createObjectURL(await agetFile(id));im.src=AIMG[id]}catch(e){}}}
+async function adminFile(inp){const f=inp.files[0];inp.value='';if(!f||!cth)return;if(f.size>10*1048576)return alert('파일이 너무 커요');
+  try{await api('/admin/chat/t/'+cth+'/file',{method:'POST',body:JSON.stringify({name:f.name,data:await b64(f),text:$('#creply').value.trim()})});$('#creply').value='';drawTh()}catch(e){alert(e.message)}}
 function closeTh(){cth=null;$('#chview').hidden=false;$('#chthread').hidden=true;loadChat()}
 async function reply(){const t=$('#creply').value.trim();if(!t)return;$('#creply').value='';await api('/admin/chat/t/'+cth,{method:'POST',body:JSON.stringify({text:t})});drawTh()}
 async function loadBc(){const l=await api('/admin/chat/broadcasts');$('#bclist').innerHTML=l.length?'<b class="muted">보낸 공지</b><table>'+l.map(b=>`<tr><td>📢 ${esc(b.text)}<br><span class="muted">${ago(b.at)}</span></td><td><button class="red" onclick="delBc('${b.id}')">삭제</button></td></tr>`).join('')+'</table>':''}
@@ -179,8 +190,8 @@ async function rule(col,k,v){const cur=__o.rules[col];cur[k]=v;await api('/admin
 
 
 // ---------- 패널 ----------
-function fillSet(s){$('#lmGames').value=s.maxUserGames;$('#lmMB').value=s.maxUserGameMB;$('#lmMsg').value=s.msgPerMin;$('#lmUp').value=s.uploadsPerHour;$('#lmIp').value=s.ipRate;$('#maintMsg').value=s.maintMsg||'';$('#maintBtn').textContent=s.maintenance?'점검 끝내기':'점검 시작';$('#maintBtn').className=s.maintenance?'':'red'}
-async function saveLimits(){const s=await api('/admin/settings',{method:'PUT',body:JSON.stringify({maxUserGames:$('#lmGames').value,maxUserGameMB:$('#lmMB').value,msgPerMin:$('#lmMsg').value,uploadsPerHour:$('#lmUp').value,ipRate:$('#lmIp').value})});fillSet(s);$('#lmMsgOut').textContent='✅ 저장했어요 (범위를 넘는 숫자는 무시돼요)';setTimeout(()=>$('#lmMsgOut').textContent='',3000)}
+function fillSet(s){$('#lmGames').value=s.maxUserGames;$('#lmMB').value=s.maxUserGameMB;$('#lmCF').value=s.maxChatFileMB;$('#lmMsg').value=s.msgPerMin;$('#lmUp').value=s.uploadsPerHour;$('#lmIp').value=s.ipRate;$('#maintMsg').value=s.maintMsg||'';$('#maintBtn').textContent=s.maintenance?'점검 끝내기':'점검 시작';$('#maintBtn').className=s.maintenance?'':'red'}
+async function saveLimits(){const s=await api('/admin/settings',{method:'PUT',body:JSON.stringify({maxUserGames:$('#lmGames').value,maxUserGameMB:$('#lmMB').value,maxChatFileMB:$('#lmCF').value,msgPerMin:$('#lmMsg').value,uploadsPerHour:$('#lmUp').value,ipRate:$('#lmIp').value})});fillSet(s);$('#lmMsgOut').textContent='✅ 저장했어요 (범위를 넘는 숫자는 무시돼요)';setTimeout(()=>$('#lmMsgOut').textContent='',3000)}
 async function setMaint(on){const cur=await api('/admin/settings');const want=on===undefined?!cur.maintenance:on;
   if(want&&!confirm('점검 모드를 켤까요? 관리자 말고는 사이트를 못 써요.'))return;
   const s=await api('/admin/settings',{method:'PUT',body:JSON.stringify({maintenance:want,maintMsg:$('#maintMsg').value})});fillSet(s);$('#maintbar').hidden=!s.maintenance;if(TABN==='dash')loadDash()}

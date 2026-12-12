@@ -166,6 +166,21 @@ server.listen(0, async () => {
   assert.equal((await sj('POST', '/games', gp('cx-one'), cx.token))[0], 201); assert.equal((await sj('POST', '/games', gp('cx-two'), cx.token))[0], 403, 'limit from settings (1 game)');
   await aj('PUT', '/settings', { maxUserGames: 5, maxUserGameMB: 99 }); assert.equal((await aj('GET', '/settings'))[1].maxUserGameMB, 6, 'out-of-range value ignored');
   assert.equal((await sj('POST', '/games', gp('cx-two'), cx.token))[0], 201, 'raised limit applies immediately');
+  // chat files: friends/admin only, safe types only, inline images, expire
+  const png1 = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
+  const [fs1, fr1] = await ch('POST', '/t/admin/file', { name: 'pic.png', data: png1.toString('base64'), text: '내 그림' }, cx.token); assert.equal(fs1, 201);
+  assert.equal((await ch('POST', '/t/admin/file', { name: 'evil.exe', data: 'AAAA' }, cx.token))[0], 400, 'exe blocked');
+  assert.equal((await ch('POST', '/t/admin/file', { name: 'big.png', data: Buffer.alloc(4 * 1024 * 1024).toString('base64') }, cx.token))[0], 413, 'size limit');
+  const cxid = cx.user.id, msgs = (await adm2('GET', '/t/' + cxid))[1].messages, fm = msgs.find(m => m.file); assert.ok(fm && fm.file.name === 'pic.png' && !fm.file.gone, 'admin sees file message');
+  const dlf = await fetch(base + '/api/admin/chat/file/' + fm.file.id, { headers: { 'x-admin-key': 'k' } }); assert.equal(dlf.status, 200); assert.equal(dlf.headers.get('content-type'), 'image/png'); assert.ok(Buffer.from(await dlf.arrayBuffer()).equals(png1), 'file bytes intact');
+  const own = await fetch(base + '/api/studio/chat/file/' + fm.file.id, { headers: { authorization: 'Bearer ' + cx.token } }); assert.equal(own.status, 200, 'sender can read');
+  assert.equal((await fetch(base + '/api/studio/chat/file/' + fm.file.id, { headers: { authorization: 'Bearer ' + c2.token } })).status, 404, 'strangers cannot read');
+  assert.equal((await fetch(base + '/api/studio/chat/file/' + fm.file.id)).status, 401, 'login required');
+  await adm2('POST', '/t/' + cxid + '/file', { name: 'game.html', data: Buffer.from('<h1>hi</h1>').toString('base64') });
+  const gf = (await ch('GET', '/t/admin', null, cx.token))[1].messages.find(m => m.file && m.file.name === 'game.html');
+  const gd = await fetch(base + '/api/studio/chat/file/' + gf.file.id, { headers: { authorization: 'Bearer ' + cx.token } });
+  assert.equal(gd.headers.get('content-type'), 'application/octet-stream'); assert.ok(gd.headers.get('content-disposition').startsWith('attachment'), 'html is download-only');
+  assert.ok((await ch('GET', '/inbox', null, cx.token))[1].threads[0].last.includes('game.html'), 'preview text for files');
   await aj('PUT', '/settings', { maintenance: true, maintMsg: '업데이트 중!' });
   const mp = await fetch(base + '/'); assert.equal(mp.status, 503); assert.ok((await mp.text()).includes('업데이트 중!'), 'maintenance page');
   assert.equal((await fetch(base + '/g/kid-four/')).status, 503, 'games blocked during maintenance');
