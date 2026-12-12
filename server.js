@@ -12,6 +12,9 @@ const UPLOADS = process.env.UPLOAD_DIR || path.join(__dirname, 'uploads');
 const DBURL = process.env.DATABASE_URL;
 const pool = DBURL ? new (require('pg').Pool)({ connectionString: DBURL, max: 3,
   ssl: /sslmode=disable|localhost|127\.0\.0\.1/.test(DBURL) ? false : { rejectUnauthorized: false } }) : null;
+// Neon drops idle connections: without this handler the whole process crashes on 'Connection terminated unexpectedly'
+if (pool) pool.on('error', e => console.error('pg pool error (ignored, pool reconnects):', e.message));
+process.on('unhandledRejection', e => console.error('unhandled rejection:', e && e.message || e));
 function newProject(name, id) {
   id = id || crypto.randomBytes(4).toString('hex');
   return db.projects[id] = { id, name, apiKey: 'gb_' + crypto.randomBytes(12).toString('hex'), users: {}, docs: {}, boards: {}, rules: {}, files: {}, games: {} };
