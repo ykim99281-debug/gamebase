@@ -34,7 +34,7 @@ async function loadState() {
   if (!db.projects.default) newProject('default', 'default');
   if (!db.projects.studio) newProject('studio', 'studio'); // accounts of people who upload games
   db.settings = { signupOpen: true, uploadOpen: true, banner: '', maintenance: false, maintMsg: '', maxUserGames: 3, maxUserGameMB: 6, maxChatFileMB: 3, badWords: [], blockedIps: [], requireApproval: false, commentsOpen: true, reportLimit: 3, popup: '', adminNotes: '', inviteCode: '', welcomeMsg: '', quickReplies: [], msgPerMin: 20, uploadsPerHour: 10, ipRate: 300, ...(db.settings || {}) };
-  db.log = db.log || []; db.stats = db.stats || {}; db.events = db.events || []; db.comments = db.comments || {}; db.requests = db.requests || [];
+  db.log = db.log || []; db.stats = db.stats || {}; db.events = db.events || []; db.comments = db.comments || {}; db.requests = db.requests || []; db.ureports = db.ureports || [];
   db.chat = { codes: {}, friends: {}, reqs: [], msgs: {}, blocks: {}, read: {}, bc: [], ...(db.chat || {}) };
   db.chat.files = db.chat.files || {};
   if (process.env.ADMIN_KEY) db.adminKey = process.env.ADMIN_KEY;
@@ -346,6 +346,15 @@ async function chat(req, res, p, user, ip) { // /api/studio/chat/...
     for (const [a, z] of [[me, other], [other, me]]) db.chat.friends[a] = (db.chat.friends[a] || []).filter(x => x !== z);
     save(); return json(res, 200, { ok: true });
   }
+  if (p[3] === 'report' && other && req.method === 'POST') { // report a person: keeps a snapshot of the last messages for the admin
+    if (other === 'admin' || !SU(other) || other === me) return json(res, 400, { error: '신고할 수 없어요' });
+    if (limited('ur:' + me, 5, 3600000)) return json(res, 429, { error: '잠시 후에 다시 해 주세요' });
+    const reason = ['rude', 'privacy', 'scary', 'etc'].includes(b.reason) ? b.reason : 'etc';
+    if (db.ureports.length >= 200) db.ureports.shift();
+    db.ureports.push({ id: crypto.randomBytes(5).toString('hex'), by: me, byName: SU(me).name, who: other, whoName: SU(other).name, reason, at: Date.now(), done: false,
+      snap: thread(me, other).slice(-6).map(m => ({ from: m.from === me ? SU(me).name : SU(other).name, text: m.file ? '[파일] ' + (m.file.name || '') : String(m.text || '').slice(0, 200), at: m.at })) });
+    logEv('report', `${SU(me).name} → ${SU(other).name} 사람 신고 (${reason})`); save(); return json(res, 201, { ok: true });
+  }
   if (p[3] === 'block' && other && req.method === 'POST') {
     if (other === 'admin') return json(res, 400, { error: '관리자는 차단할 수 없어요' });
     const bl = db.chat.blocks[me] ||= []; if (!bl.includes(other)) bl.push(other);
@@ -612,6 +621,13 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'DELETE') { db.requests.splice(db.requests.indexOf(r), 1); save(); return json(res, 200, { ok: true }); }
     if (req.method === 'POST' && (p[4] === 'done' || p[4] === 'undo')) { const was = r.done; r.done = p[4] === 'done'; if (r.done && !was && SU(r.uid)) post('admin', r.uid, `✅ 요청한 게임("${r.text.slice(0, 40)}")을 만들었거나 확인했어요! 첫 화면에서 찾아봐요.`); save(); return json(res, 200, { ok: true }); }
   }
+  if (p[1] === 'admin' && p[2] === 'ureports') {
+    if (!admin) return json(res, 401, { error: 'admin key required' });
+    if (req.method === 'GET') return json(res, 200, [...db.ureports].reverse());
+    const r = db.ureports.find(x => x.id === p[3]); if (!r) return json(res, 404, { error: 'not found' });
+    if (req.method === 'DELETE') { db.ureports.splice(db.ureports.indexOf(r), 1); save(); return json(res, 200, { ok: true }); }
+    if (req.method === 'POST' && p[4] === 'done') { r.done = true; save(); return json(res, 200, { ok: true }); }
+  }
   if (p[1] === 'admin' && p[2] === 'comments') {
     if (!admin) return json(res, 401, { error: 'admin key required' });
     if (req.method === 'GET') return json(res, 200, Object.entries(db.comments).flatMap(([slug, l]) => l.map(c => ({ slug, id: c.id, name: c.name, text: c.text, at: c.at, flags: (c.flags || []).length, hid: !!c.hid }))).sort((a, z) => (z.flags - a.flags) || z.at - a.at).slice(0, 100));
@@ -655,7 +671,7 @@ const server = http.createServer(async (req, res) => {
       reported: games.filter(g => (g.reports || []).length && !g.hidden).length, unread: users.reduce((n, u) => n + unread('admin', u.id), 0), online: [...rooms.values()].reduce((n, m) => n + m.size, 0),
       recentUsers: users.sort((a, z) => z.created - a.created).slice(0, 5).map(u => ({ name: u.name, created: u.created })),
       recentGames: [...games].sort((a, z) => z.created - a.created).slice(0, 5).map(gameInfo),
-      pending: games.filter(g => g.pending).length, requests: db.requests.filter(r => !r.done).length, likes: games.reduce((n, g) => n + (g.likes || []).length, 0), comments: Object.values(db.comments).reduce((n, l) => n + l.length, 0), flagged: Object.values(db.comments).reduce((n, l) => n + l.filter(c => (c.flags || []).length).length, 0), maintenance: db.settings.maintenance, reportedList: games.filter(g => (g.reports || []).length || g.hidden).length,
+      pending: games.filter(g => g.pending).length, requests: db.requests.filter(r => !r.done).length, ureports: db.ureports.filter(r => !r.done).length, likes: games.reduce((n, g) => n + (g.likes || []).length, 0), comments: Object.values(db.comments).reduce((n, l) => n + l.length, 0), flagged: Object.values(db.comments).reduce((n, l) => n + l.filter(c => (c.flags || []).length).length, 0), maintenance: db.settings.maintenance, reportedList: games.filter(g => (g.reports || []).length || g.hidden).length,
       topGames: [...games].sort((a, z) => (z.plays || 0) - (a.plays || 0)).filter(g => g.plays).slice(0, 5).map(gameInfo), plays: games.reduce((n, g) => n + (g.plays || 0), 0),
       server: { uptime: Math.round(process.uptime()), rssMB: Math.round(process.memoryUsage().rss / 1048576), storage: pool ? 'Postgres' : '파일(재시작하면 사라질 수 있어요)', gameMB: +(games.reduce((n, g) => n + gameSize(g), 0) / 1048576).toFixed(1), chatMsgs: Object.values(db.chat.msgs).reduce((n, l) => n + l.length, 0) } });
   }

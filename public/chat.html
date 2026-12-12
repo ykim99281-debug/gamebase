@@ -51,7 +51,7 @@ async function refresh(first){
   try{const j=await call('GET','/t/'+cur);const box=$('#msgs'),atBottom=!box||box.scrollHeight-box.scrollTop-box.clientHeight<80;
     $('#ttl').textContent=(cur==='admin'?'👑 ':'')+j.with.name;$('#compose').hidden=!j.canSend;
     const html=`<div id="msgs">${j.messages.length?j.messages.map(m=>`<div class="m ${m.from===cur?'':'me'} ${m.bc?'bc':''}">${m.bc?'📢 ':''}${m.file?fileHtml(m.file):''}${m.text?esc(m.text):''}<small>${ago(m.at)}</small></div>`).join(''):'<p class="muted">'+(cur==='admin'?'만들고 싶은 게임을 관리자에게 말해 보세요! 예: "점프하는 게임 만들어 주세요"':'첫 메시지를 보내 보세요')+'</p>'}</div>
-      ${cur!=='admin'?'<p style="text-align:center"><button class="alt" onclick="blk()">🚫 차단하기</button></p>':''}`;
+      ${cur!=='admin'?'<p style="text-align:center"><button class="alt" onclick="blk()">🚫 차단하기</button> <button class="alt" onclick="rpt()">🚩 신고하기</button></p>':''}`;
     if(first||html!==window._last){window._last=html;$('#main').innerHTML=html;loadImgs();if(first||atBottom)$('#main').scrollTop=$('#main').scrollHeight}
   }catch(e){$('#main').textContent=e.message}}
 const IMGURL={};
@@ -67,6 +67,8 @@ const b64=f=>new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result
 async function sendFile(inp){const f=inp.files[0];inp.value='';if(!f||!cur)return;if(f.size>3*1048576)return alert('파일은 3MB까지 보낼 수 있어요');
   try{await call('POST','/t/'+cur+'/file',{name:f.name,data:await b64(f),text:$('#txt').value.trim()});$('#txt').value='';await refresh(true)}catch(e){alert(e.message)}}
 async function send(){const t=$('#txt').value.trim();if(!t||!cur)return;$('#txt').value='';try{await call('POST','/t/'+cur,{text:t});await refresh(true)}catch(e){alert(e.message)}}
+async function rpt(){const n=prompt('왜 신고할까요?\n1 = 못된 말·놀림\n2 = 개인 정보를 물어봐요\n3 = 무섭거나 이상한 말\n4 = 그 밖의 이유\n(숫자를 써 주세요)');if(!n)return;const r=['','rude','privacy','scary','etc'][+n];if(!r)return alert('1~4 중에 골라 주세요');
+  try{await call('POST','/report/'+cur,{reason:r});alert('관리자에게 알렸어요. 고마워요! 🙏 (차단도 할 수 있어요)')}catch(e){alert(e.message)}}
 async function blk(){if(confirm('이 사람을 차단할까요? 친구에서도 삭제돼요.')){await call('POST','/block/'+cur,{});home()}}
 home();
 </script></body></html>

@@ -82,6 +82,11 @@ pre{background:#0b0e1a;padding:8px;border-radius:6px;overflow:auto;max-height:24
  <div class="card"><h3>🕑 승인을 기다리는 게임 <span class="muted" id="pendN"></span></h3><p class="muted">사이트 설정에서 <b>새 게임 승인제</b>를 켜면 새 게임이 여기로 와요. 미리보기로 확인하고 <b>승인</b>하면 첫 화면에 보여요. 거절하면 이유가 그 친구에게 채팅으로 가요.</p><div id="pendList"></div></div>
 </section>
 
+<!-- 사람 신고 -->
+<section id="s-urep" hidden>
+ <div class="card"><h3>🚩 사람 신고 <span class="muted" id="urN"></span></h3><p class="muted">친구가 채팅에서 누군가를 신고하면 여기에 와요. 신고된 순간의 <b>마지막 대화</b>가 같이 저장돼요. 확인하고 ⚠️ 경고·🔇 금지·정지를 할 수 있어요. (<b>👤 자세히</b>를 누르면 그 사람 정보가 열려요)</p><div id="urList"></div></div>
+</section>
+
 <!-- 게임 요청 -->
 <section id="s-req" hidden>
  <div class="card"><h3>🙋 게임 만들어 달라는 요청 <span class="muted" id="reqN"></span></h3><p class="muted">친구들이 첫 화면의 🙋 요청에서 보낸 부탁이에요 (채팅에도 같이 와요). 만들었으면 <b>✅ 완료</b>를 누르면 그 친구에게 채팅으로 알려 줘요.</p><div id="reqList"></div></div>
@@ -142,7 +147,7 @@ pre{background:#0b0e1a;padding:8px;border-radius:6px;overflow:auto;max-height:24
  <div class="card"><h3>📖 관리자 설명서</h3><p class="muted">각 칸이 무엇을 하는지 모아 놨어요. (처음이면 위에서부터 읽어 봐요)</p></div>
  <div class="card"><h3>📊 현황</h3><p><b>대시보드</b>: 가입·게임·접속 숫자, 인기 게임, 서버 상태. <b>활동 기록</b>: 누가 뭘 했는지 최근 300개.</p></div>
  <div class="card"><h3>🕹 게임 관리</h3><p><b>게임</b>: 숨김/보이기 · ⭐추천 · ✏ 이름·설명·분류 고치기 · 삭제. <b>🕑 승인 대기</b>: 사이트 설정에서 승인제를 켜면 새 게임이 여기 모여요 (👀 미리보기 → 승인/거절). <b>🚩 신고</b>: 신고가 쌓이면(기본 3번) 자동으로 숨겨져요. 신고 이유(🐛 고장·😨 나쁜 내용·📋 베낌)도 같이 보여요. 게임 목록은 🔍 검색·필터·정렬이 돼요. 확인하고 복구하거나 삭제해요.</p></div>
- <div class="card"><h3>👥 사용자 관리</h3><p>🪪 <b>자세히</b>: 마지막 접속, 올린 게임, ⚠️ 경고(3번이면 자동 정지), 📝 메모, 🔇 채팅·댓글 금지. <b>정지</b>는 로그인과 올리기를 막고, <b>임시 비밀번호</b>는 비번을 잊은 친구에게 줘요 (로그인 후 바꾸라고 알려 주세요). <b>삭제</b>하면 그 사람의 게임과 채팅이 모두 사라져요. ✔ <b>인증 크리에이터</b>는 믿을 수 있는 친구에게 주면 이름 옆에 ✔가 떠요.</p></div>
+ <div class="card"><h3>👥 사용자 관리</h3><p>🚩 <b>사람 신고</b>: 친구가 채팅에서 신고한 사람이 마지막 대화와 함께 모여요. 🪪 <b>자세히</b>: 마지막 접속, 올린 게임, ⚠️ 경고(3번이면 자동 정지), 📝 메모, 🔇 채팅·댓글 금지. <b>정지</b>는 로그인과 올리기를 막고, <b>임시 비밀번호</b>는 비번을 잊은 친구에게 줘요 (로그인 후 바꾸라고 알려 주세요). <b>삭제</b>하면 그 사람의 게임과 채팅이 모두 사라져요. ✔ <b>인증 크리에이터</b>는 믿을 수 있는 친구에게 주면 이름 옆에 ✔가 떠요.</p></div>
  <div class="card"><h3>💬 채팅·공지</h3><p><b>채팅</b>: 모든 사람과의 1:1 대화, 빠른 답장, 📢 전체 공지(채팅으로 모두에게). <b>배너</b>: 첫 화면 맨 위 한 줄. <b>📢 팝업</b>: 첫 화면에 한 번 뜨는 창. <b>🎉 이벤트</b>: 끝나는 날 지나면 저절로 사라져요. <b>💬 댓글</b>: 이상한 댓글 지우기. 사용자가 🚩로 신고한 댓글(3번이면 자동 숨김)이 맨 위에 와요 — 괜찮으면 <b>복구</b>, 아니면 🗑.</p></div>
  <div class="card"><h3>⚙️ 사이트 설정</h3><p><b>사이트</b>: 가입/올리기/댓글 열고 닫기, 승인제, 🎟 <b>초대 코드</b>(정하면 코드를 아는 사람만 가입). 대시보드의 🎛 <b>긴급 스위치</b>로 한 번에 바꿀 수도 있어요. <b>점검</b>: 켜면 관리자 말고 모두 막혀요 (끄는 걸 잊지 마요!). <b>한도</b>: 게임 수·크기·메시지 속도·신고 자동숨김 횟수.</p></div>
  <div class="card"><h3>🏆 랭킹·📈 통계·🔍 검색</h3><p><b>랭킹</b>: 게임 점수판 보기/지우기. <b>통계</b>: 최근 2주 가입·게임·플레이·메시지. <b>검색</b>: 사람·게임·메시지를 한 번에 찾아요.</p></div>
@@ -381,6 +386,13 @@ async function loadEvents(){const l=await api('/admin/events'),n=Date.now();
 async function addEvent(){try{await api('/admin/events',{method:'POST',body:JSON.stringify({title:$('#evTitle').value,text:$('#evText').value,slug:$('#evSlug').value.trim(),end:$('#evEnd').value})});$('#evM').textContent='✅ 이벤트를 열었어요';$('#evTitle').value=$('#evText').value=$('#evSlug').value='';loadEvents()}catch(e){$('#evM').textContent='❌ '+e.message}}
 async function delEvent(id){if(confirm('이 이벤트를 지울까요?')){await api('/admin/events/'+id,{method:'DELETE'});loadEvents()}}
 async function exportCsv(k){try{const r=await fetch('/api/admin/export/'+k,{headers:{'x-admin-key':$('#key').value}});if(!r.ok)throw new Error(r.status);const b=await r.blob(),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='gamebase-'+k+'-'+new Date().toISOString().slice(0,10)+'.csv';a.click();$('#exM').textContent='✅ 받았어요'}catch(e){$('#exM').textContent='❌ 실패 '+e.message}}
+const URS={rude:'😠 못된 말',privacy:'🔒 개인 정보',scary:'😨 무서운 말',etc:'🤔 기타'};
+async function loadUrep(){const l=await api('/admin/ureports');$('#urN').textContent='(안 한 것 '+l.filter(r=>!r.done).length+')';
+  $('#urList').innerHTML=l.length?l.map(r=>`<div style="border-bottom:1px solid #2a2f50;padding:10px 0;${r.done?'opacity:.55':''}"><b>${esc(r.byName)}</b> → <b style="color:#ef9a9a">${esc(r.whoName)}</b> <span class="muted">${URS[r.reason]||r.reason} · ${ago(r.at)}</span>${r.done?' ✅':''}
+   <div style="background:#10142a;border-radius:8px;padding:8px;margin:6px 0;font-size:13px">${r.snap.length?r.snap.map(m=>`<div><b>${esc(m.from)}</b>: ${esc(m.text)}</div>`).join(''):'<span class="muted">대화가 없어요</span>'}</div>
+   <div class="row"><button class="alt" onclick="tab('users');setTimeout(()=>userDetail('${r.who}'),300)">👤 ${esc(r.whoName)} 자세히</button><button onclick="urDone('${r.id}')">✅ 확인함</button><button class="red" onclick="urDel('${r.id}')">🗑</button></div></div>`).join(''):'<span class="muted">신고가 없어요 👍</span>'}
+async function urDone(id){await api('/admin/ureports/'+id+'/done',{method:'POST',body:'{}'});loadUrep();api('/admin/stats').then(badges)}
+async function urDel(id){await api('/admin/ureports/'+id,{method:'DELETE'});loadUrep()}
 async function loadReq(){const l=await api('/admin/requests');$('#reqN').textContent='(안 한 것 '+l.filter(r=>!r.done).length+')';
   $('#reqList').innerHTML=l.length?'<table>'+l.map(r=>`<tr><td>${r.done?'✅':'⏳'} <b>${esc(r.name)}</b> <span class="muted">${ago(r.at)}</span><br>${esc(r.text)}</td><td style="white-space:nowrap">${r.done?`<button class="alt" onclick="reqAct('${r.id}','undo')">되돌리기</button>`:`<button onclick="reqAct('${r.id}','done')">✅ 완료</button>`} <button class="red" onclick="reqDel('${r.id}')">🗑</button></td></tr>`).join('')+'</table>':'<span class="muted">요청이 없어요</span>'}
 async function reqAct(id,a){await api('/admin/requests/'+id+'/'+a,{method:'POST',body:'{}'});loadReq();api('/admin/stats').then(badges)}
@@ -415,7 +427,7 @@ const ago=t=>{const d=Date.now()-t,m=d/6e4;return m<1?'방금':m<60?Math.floor(m
 const GROUPS=[
  {id:'status',ic:'📊',name:'현황',d:'접속·가입·인기 게임·기록',subs:[['dash','📊 대시보드'],['log','📜 활동 기록'],['memo','📝 메모장'],['guide','📖 설명서']]},
  {id:'games',ic:'🕹',name:'게임 관리',d:'승인·올리기·숨김·정보·신고',subs:[['games','🕹 게임'],['pend','🕑 승인 대기'],['req','🙋 요청'],['rep','🚩 신고']]},
- {id:'people',ic:'👥',name:'사용자 관리',d:'정지·임시 비밀번호·삭제',subs:[['users','👤 사용자']]},
+ {id:'people',ic:'👥',name:'사용자 관리',d:'정지·임시 비밀번호·삭제',subs:[['users','👤 사용자'],['urep','🚩 사람 신고']]},
  {id:'talk',ic:'💬',name:'채팅·공지',d:'메시지·공지·배너·이벤트',subs:[['chat','💬 채팅'],['banner','📣 배너 공지'],['events','🎉 이벤트'],['cmts','💬 댓글']]},
  {id:'site',ic:'⚙',name:'사이트 설정',d:'가입·점검·서버 한도',subs:[['site','⚙ 가입·올리기'],['maint','🔧 점검'],['limits','📈 서버 한도']]},
  {id:'rank',ic:'🏆',name:'랭킹 관리',d:'점수 확인·부정행위 삭제',subs:[['rank','🏆 랭킹']]},
@@ -425,13 +437,14 @@ const GROUPS=[
  {id:'auto',ic:'💌',name:'자동 메시지',d:'환영 메시지·빠른 답장',subs:[['auto','💌 자동 메시지']]},
  {id:'clean',ic:'🧹',name:'정리 도구',d:'안 쓰는 계정·파일 청소',subs:[['clean','🧹 정리']]},
  {id:'dev',ic:'🗄',name:'데이터·백업',d:'프로젝트 DB·백업 파일',subs:[['data','🗄 데이터'],['backup','💾 백업·바로가기']]}];
-const SECTIONS=['menu','dash','log','games','rep','users','chat','banner','site','maint','limits','data','backup','rank','stats','search','sec','auto','clean','pend','events','cmts','memo','guide','req'];
+const SECTIONS=['menu','dash','log','games','rep','users','chat','banner','site','maint','limits','data','backup','rank','stats','search','sec','auto','clean','pend','events','cmts','memo','guide','req','urep'];
 let B={};
 const grpOf=k=>GROUPS.find(g=>g.subs.some(s=>s[0]===k));
-const gbadge=g=>g.id==='games'?(B.reportedList||0)+(B.pending||0)+(B.requests||0):g.id==='talk'?(B.unread||0)+(B.flagged||0):g.id==='site'&&B.maintenance?'점검 중':0;
+const gbadge=g=>g.id==='people'?(B.ureports||0):g.id==='games'?(B.reportedList||0)+(B.pending||0)+(B.requests||0):g.id==='talk'?(B.unread||0)+(B.flagged||0):g.id==='site'&&B.maintenance?'점검 중':0;
 function renderMenu(){
   const al=[];if(B.maintenance)al.push(`<div class="alert"><b>🔧 점검 모드가 켜져 있어요. 관리자 말고는 사이트를 못 써요.</b><span class="sp"></span><button onclick="setMaint(false)">점검 끄기</button></div>`);
   if(B.unread)al.push(`<div class="alert" style="background:#1a2a4a"><b>💬 안 읽은 메시지 ${B.unread}개</b><span class="sp"></span><button onclick="tab('chat')">보기</button></div>`);
+  if(B.ureports)al.push(`<div class="alert" style="background:#3a1a1a"><b>🚩 사람 신고 ${B.ureports}개 — 확인이 필요해요</b><span class="sp"></span><button onclick="tab('urep')">확인</button></div>`);
   if(B.flagged)al.push(`<div class="alert" style="background:#3a2a1a"><b>🚩 신고된 댓글 ${B.flagged}개</b><span class="sp"></span><button onclick="tab('cmts')">확인</button></div>`);
   if(B.requests)al.push(`<div class="alert" style="background:#2a1a3a"><b>🙋 게임 요청 ${B.requests}개</b><span class="sp"></span><button onclick="tab('req')">보기</button></div>`);
   if(B.pending)al.push(`<div class="alert" style="background:#2a3a1a"><b>🕑 승인을 기다리는 새 게임 ${B.pending}개</b><span class="sp"></span><button onclick="tab('pend')">확인</button></div>`);
@@ -439,10 +452,10 @@ function renderMenu(){
   $('#menuAlerts').innerHTML=al.join('');
   $('#menugrid').innerHTML=GROUPS.map(g=>{const n=gbadge(g);return `<button class="gcard" onclick="tab('${g.subs[0][0]}')"><span class="ic">${g.ic}</span><b>${g.name}</b><span class="d">${g.d}</span>${n?`<span class="bd">${n}</span>`:''}</button>`}).join('')}
 function renderSubs(k){const g=grpOf(k);$('#gname').textContent=g.ic+' '+g.name;
-  $('#subtabs').hidden=g.subs.length<2;$('#subtabs').innerHTML=g.subs.map(([id,label])=>`<button class="${id===k?'on':''}" onclick="tab('${id}')">${label}${id==='rep'&&B.reportedList?`<span class="bd">${B.reportedList}</span>`:''}${id==='pend'&&B.pending?`<span class="bd">${B.pending}</span>`:''}${id==='req'&&B.requests?`<span class="bd">${B.requests}</span>`:''}</button>`).join('')}
+  $('#subtabs').hidden=g.subs.length<2;$('#subtabs').innerHTML=g.subs.map(([id,label])=>`<button class="${id===k?'on':''}" onclick="tab('${id}')">${label}${id==='rep'&&B.reportedList?`<span class="bd">${B.reportedList}</span>`:''}${id==='pend'&&B.pending?`<span class="bd">${B.pending}</span>`:''}${id==='req'&&B.requests?`<span class="bd">${B.requests}</span>`:''}${id==='urep'&&B.ureports?`<span class="bd">${B.ureports}</span>`:''}</button>`).join('')}
 function tab(n){TABN=n;for(const k of SECTIONS)$('#s-'+k).hidden=k!==n;
   $('#nav').hidden=n==='menu';if(n==='menu'){renderMenu()}else renderSubs(n);
-  if(n==='dash')loadDash();if(n==='games'){loadGames();loadMod()}if(n==='chat')loadChat();if(n==='users')loadUsers();if(n==='data')loadData();if(n==='site'||n==='maint'||n==='limits'||n==='banner')loadSet();if(n==='rep')loadRep();if(n==='log')loadLog();if(n==='pend')loadPend();if(n==='events')loadEvents();if(n==='memo')loadMemo();if(n==='req')loadReq();if(n==='banner')loadPopup();if(n==='cmts')loadCmts();if(n==='rank')loadRank();if(n==='stats')loadStats();if(n==='search')$('#sq').focus();if(n==='sec')loadSec();if(n==='auto')loadAuto();if(n==='clean')loadClean()}
+  if(n==='dash')loadDash();if(n==='games'){loadGames();loadMod()}if(n==='chat')loadChat();if(n==='users')loadUsers();if(n==='data')loadData();if(n==='site'||n==='maint'||n==='limits'||n==='banner')loadSet();if(n==='rep')loadRep();if(n==='log')loadLog();if(n==='pend')loadPend();if(n==='events')loadEvents();if(n==='memo')loadMemo();if(n==='req')loadReq();if(n==='urep')loadUrep();if(n==='banner')loadPopup();if(n==='cmts')loadCmts();if(n==='rank')loadRank();if(n==='stats')loadStats();if(n==='search')$('#sq').focus();if(n==='sec')loadSec();if(n==='auto')loadAuto();if(n==='clean')loadClean()}
 async function connect(){
   const k=$('#key').value.trim();if(!k)return;$('#lmsg').textContent='연결 중…';
   try{const s0=await api('/admin/stats');localStorage.gk=k;connected=true;$('#loginbox').hidden=true;$('#panel').hidden=false;B=s0;tab('menu')}

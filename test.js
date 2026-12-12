@@ -298,6 +298,10 @@ server.listen(0, async () => {
   assert.ok((await (await fetch(base + '/g/queued/')).text()).includes('data-gbhome'), 'home button injected in untrusted games');
   assert.ok(!(await (await fetch(base + '/g/own/')).text().catch(() => '')).includes('data-gbhome'), 'not in trusted games');
   assert.ok((await sj('GET', '/games'))[1].every(g => typeof g.wk === 'number'), 'weekly plays field');
+  assert.equal((await sj('POST', '/chat/report/' + c4.user.id, { reason: 'rude' }, c5.token))[0], 201, 'person report');
+  const urs = (await aj('GET', '/ureports'))[1]; assert.equal(urs.length, 1); assert.equal(urs[0].whoName, 'Fourth'); assert.ok(Array.isArray(urs[0].snap));
+  assert.equal((await sj('POST', '/chat/report/admin', { reason: 'rude' }, c5.token))[0], 400, 'cannot report admin');
+  await aj('POST', '/ureports/' + urs[0].id + '/done'); assert.equal((await aj('DELETE', '/ureports/' + urs[0].id))[0], 200);
   // admin panel: stats + user management
   const st = await (await fetch(base + '/api/admin/stats', { headers: { 'x-admin-key': 'k' } })).json();
   assert.ok(st.users >= 2 && st.games >= 1 && Array.isArray(st.recentUsers), 'dashboard stats');

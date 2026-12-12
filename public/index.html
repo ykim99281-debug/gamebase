@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!DOCTYPE html><html lang="ko"><head><script>try{if(localStorage.theme==='light')document.documentElement.classList.add('light');if(localStorage.big)document.documentElement.classList.add('big')}catch(e){}</script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>GameBase 게임 모음</title><link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#171b2f"><link rel="icon" href="/icon.svg">
 <style>
 [hidden]{display:none!important}
@@ -32,6 +32,10 @@ h2.t{font-size:16px;margin:18px 0 8px;color:#ffcc80;display:flex;align-items:cen
 .sheet h3{margin:0 0 6px}.sheet input,.sheet textarea{width:100%;padding:10px;border-radius:8px;border:0;background:#0f1220;color:#e6e8f0;font:inherit}
 .menuitem{display:block;padding:13px 4px;border-bottom:1px solid #2a2f50;color:#e6e8f0;text-decoration:none;font-size:16px}
 footer{padding:24px;text-align:center}
+html.light body{background:#f3f4fb;color:#1c1f33}html.light header{background:#fff}html.light .card,html.light .sheet{background:#fff;color:#1c1f33;box-shadow:0 1px 4px #0002}
+html.light .ib,html.light .rep{background:#e6e8f5!important;color:#1c1f33!important}html.light .tools input,html.light .tools select,html.light .sheet input,html.light .sheet textarea{background:#eceef9;color:#1c1f33}
+html.light .muted{color:#5c6190}html.light .tag{background:#e6e8f5;color:#3c4075}html.light .menuitem{color:#1c1f33;border-color:#dde0f2}html.light a{color:#00796b}html.light .btn:not(.rep){color:#fff}
+html.big body{zoom:1.14}
 #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#2e7d32;color:#fff;border-radius:20px;padding:10px 18px;z-index:40;display:none;max-width:90%}
 </style></head><body>
 <header><b>🎮 GameBase</b>
@@ -59,6 +63,7 @@ footer{padding:24px;text-align:center}
 <div id="who" class="muted" style="margin-bottom:6px"></div>
 <a class="menuitem" href="/make.html#profile">🏅 내 정보 · 배지</a><a class="menuitem" href="/make.html">🛠 내 게임 올리기 / 고치기</a><a class="menuitem" href="/chat.html">💬 친구 · 채팅</a>
 <a class="menuitem" href="#" onclick="hide('menuBox');rqOpen();return false">🙋 이런 게임 만들어 주세요</a><a class="menuitem" href="#" onclick="hide('menuBox');tut(0);return false">❓ 튜토리얼 다시 보기</a><a class="menuitem" href="/help.html">📖 설명지</a>
+<a class="menuitem" href="#" id="thm" onclick="toggleTheme();return false">🌙 화면 밝게/어둡게</a><a class="menuitem" href="#" id="bigb" onclick="toggleBig();return false">🔠 글자 크게/작게</a>
 <a class="menuitem" id="inout" href="/make.html">🔑 로그인</a></div></div>
 <!-- 댓글 -->
 <div id="cmBox" class="mask" hidden onclick="if(event.target===this)hide('cmBox')"><div class="sheet bot"><div style="display:flex"><b id="cmT" style="flex:1"></b><a href="#" onclick="hide('cmBox');return false">닫기 ✖</a></div><div id="cmList"></div>
@@ -148,6 +153,8 @@ function tut(i){if(i>=TUT.length)return tutEnd();TI=i;const t=TUT[i];$('tutI').t
 function tutEnd(){hide('tutBox');localStorage.tutDone='1'}
 if(!localStorage.tutDone)tut(0);
 
+function toggleTheme(){const l=document.documentElement.classList.toggle('light');localStorage.theme=l?'light':'dark';toast(l?'☀️ 밝은 화면':'🌙 어두운 화면')}
+function toggleBig(){const b=document.documentElement.classList.toggle('big');if(b)localStorage.big=1;else localStorage.removeItem('big');toast(b?'🔠 글자를 키웠어요':'글자를 원래대로 했어요')}
 // ---------- 시작 ----------
 if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
 if(TOK){$('who').textContent='👤 '+(localStorage.getItem('studio_name')||'로그인됨');$('inout').textContent='🚪 로그아웃';$('inout').onclick=e=>{e.preventDefault();localStorage.removeItem('studio_tok');location.reload()};$('inout').removeAttribute('href');$('inout').style.cursor='pointer'}
