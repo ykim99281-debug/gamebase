@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>카드 짝 맞추기</title>
+<style>
+body{margin:0;background:#101426;color:#fff;font:16px system-ui,sans-serif;text-align:center;padding:16px}
+#grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;max-width:340px;margin:12px auto}
+.c{aspect-ratio:1;font-size:34px;border:0;border-radius:12px;background:#3f51b5;color:#fff}
+.c.open{background:#fff;color:#000}.c.done{background:#2e7d32}
+button.s{font:inherit;color:#fff;border:0;border-radius:12px;background:#3f51b5;padding:12px 22px}
+</style></head><body>
+<h2>🃏 카드 짝 맞추기</h2>
+<div>뒤집은 횟수 <b id="mv">0</b> · 최고 기록 <b id="best">-</b></div>
+<div id="grid"></div><div id="msg"></div><button class="s" onclick="start()">새로 시작</button>
+<div id="board"></div>
+<script>
+// 바꿔 보세요: 아래 그림(EMOJI)을 마음에 드는 걸로 바꿔요! (8개, 짝으로 16장이 돼요)
+const EMOJI = ['🐶','🐱','🐸','🦊','🐼','🐵','🦄','🐧'];
+let cards, first = null, lock = false, moves = 0, left = 0, best = Number(localStorage.getItem('memBest')) || 0;
+const $ = id => document.getElementById(id);
+if (best) $('best').textContent = best;
+function start() {
+  cards = [...EMOJI, ...EMOJI].sort(() => Math.random() - .5); first = null; lock = false; moves = 0; left = EMOJI.length;
+  $('mv').textContent = 0; $('msg').textContent = ''; $('grid').innerHTML = '';
+  cards.forEach((e, i) => { const b = document.createElement('button'); b.className = 'c'; b.textContent = '❓'; b.onclick = () => flip(i, b); $('grid').append(b); });
+}
+function flip(i, b) {
+  if (lock || b.classList.contains('open') || b.classList.contains('done')) return;
+  b.classList.add('open'); b.textContent = cards[i];
+  if (first === null) { first = { i, b }; return; }
+  moves++; $('mv').textContent = moves; const a = first; first = null;
+  if (cards[a.i] === cards[i]) { a.b.className = b.className = 'c done'; if (--left === 0) win(); }
+  else { lock = true; setTimeout(() => { a.b.className = b.className = 'c'; a.b.textContent = b.textContent = '❓'; lock = false; }, 700); }
+}
+async function win() {
+  $('msg').textContent = '🎉 다 맞혔어요! ' + moves + '번 만에!';
+  if (!best || moves < best) { best = moves; localStorage.setItem('memBest', best); $('best').textContent = best; }
+  if (window.gb) { try { // 랭킹: 뒤집은 횟수가 적을수록 좋아요 (order:'asc')
+    if (!gb.token) { const id = Math.random().toString(36).slice(2, 8); await gb.signup('g' + id + '@guest.local', 'guest-' + id, '손님' + id.slice(0, 3)); }
+    await gb.submitScore('memory', moves, 'asc');
+    const top = await gb.topScores('memory', 5);
+    $('board').innerHTML = '<h3>🏆 랭킹 (적을수록 좋아요)</h3>' + top.map(e => e.rank + '. ' + e.name + ' ' + e.score + '번').join('<br>');
+  } catch (e) { console.log(e); } }
+}
+start();
+</script></body></html>

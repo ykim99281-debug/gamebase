@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>나만의 퀴즈</title>
+<style>
+body{margin:0;background:#101426;color:#fff;font:17px system-ui,sans-serif;text-align:center;padding:16px}
+.opt{display:block;width:100%;max-width:380px;margin:8px auto;padding:14px;border:0;border-radius:12px;background:#3f51b5;color:#fff;font:inherit}
+.opt.ok{background:#2e7d32}.opt.no{background:#c62828}
+</style></head><body>
+<h2>❓ 나만의 퀴즈</h2>
+<div id="top" class="muted"></div>
+<h3 id="q"></h3><div id="opts"></div><div id="msg" style="margin-top:12px"></div>
+<script>
+// 바꿔 보세요: 아래 QUIZ에 나만의 문제를 마음껏 넣어요!  a 는 정답 번호예요 (0부터 시작: 첫 번째 보기가 0)
+const QUIZ = [
+  { q: '세상에서 가장 큰 동물은?', o: ['코끼리', '대왕고래', '기린'], a: 1 },
+  { q: '1주일은 며칠일까요?', o: ['5일', '7일', '10일'], a: 1 },
+  { q: '무지개는 몇 가지 색일까요?', o: ['5가지', '6가지', '7가지'], a: 2 },
+  { q: '물이 얼면 무엇이 될까요?', o: ['얼음', '수증기', '구름'], a: 0 },
+];
+let i = 0, score = 0;
+const $ = id => document.getElementById(id);
+function show() {
+  if (i >= QUIZ.length) { $('q').textContent = '🎉 끝! ' + QUIZ.length + '문제 중 ' + score + '개 맞혔어요'; $('opts').innerHTML = ''; $('top').textContent = '';
+    $('msg').innerHTML = '<button class="opt" onclick="i=0;score=0;show()">다시 하기</button>'; save(); return; }
+  const Q = QUIZ[i]; $('top').textContent = (i + 1) + ' / ' + QUIZ.length + ' · 점수 ' + score; $('q').textContent = Q.q; $('msg').textContent = ''; $('opts').innerHTML = '';
+  Q.o.forEach((t, k) => { const b = document.createElement('button'); b.className = 'opt'; b.textContent = t; b.onclick = () => pick(k, b); $('opts').append(b); });
+}
+function pick(k, b) {
+  const Q = QUIZ[i], bs = [...document.querySelectorAll('.opt')]; bs.forEach(x => x.disabled = true);
+  if (k === Q.a) { score++; b.classList.add('ok'); $('msg').textContent = '⭕ 정답!'; } else { b.classList.add('no'); bs[Q.a].classList.add('ok'); $('msg').textContent = '❌ 아쉬워요'; }
+  setTimeout(() => { i++; show(); }, 1100);
+}
+async function save() { if (!window.gb) return; try { // 랭킹에 점수 올리기
+  if (!gb.token) { const id = Math.random().toString(36).slice(2, 8); await gb.signup('g' + id + '@guest.local', 'guest-' + id, '손님' + id.slice(0, 3)); }
+  await gb.submitScore('quiz', score); const top = await gb.topScores('quiz', 5);
+  $('msg').insertAdjacentHTML('beforeend', '<h3>🏆 랭킹</h3>' + top.map(e => e.rank + '. ' + e.name + ' ' + e.score + '점').join('<br>')); } catch (e) { console.log(e); } }
+show();
+</script></body></html>

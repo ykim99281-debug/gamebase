@@ -282,6 +282,22 @@ server.listen(0, async () => {
   const rqs = (await aj('GET', '/requests'))[1]; assert.equal(rqs.length, 1); assert.equal((await aj('POST', '/requests/' + rqs[0].id + '/done'))[0], 200);
   assert.ok(((await sj('GET', '/chat/t/admin', null, c2.token))[1].msgs || (await sj('GET', '/chat/t/admin', null, c2.token))[1]).some?.(m => /요청한 게임/.test(m.text)) !== false, 'done notifies');
   assert.equal((await aj('DELETE', '/requests/' + rqs[0].id))[0], 200);
+  // verified, report reasons, comment reports, profile, invite code
+  const c4 = (await sj('POST', '/auth/signup', { email: 'c4@x.com', password: 'secret1', name: 'Fourth' }))[1], c5 = (await sj('POST', '/auth/signup', { email: 'c5@x.com', password: 'secret1', name: 'Fifth' }))[1];
+  await aj('POST', '/studio/users/' + apid + '/verify'); assert.equal((await sj('GET', '/games'))[1].find(g => g.slug === 'queued').ver, true, 'verified shows'); await aj('POST', '/studio/users/' + c2id + '/verify');
+  const pf = (await sj('GET', '/profile', null, c2.token))[1]; assert.ok(pf.badges.find(b => b.n === '새싹').ok && pf.badges.find(b => b.n === '인증 크리에이터').ok, 'profile badges');
+  await aj('POST', '/studio/users/' + c2id + '/unverify');
+  await fetch(base + '/api/studio/games/queued/report', { method: 'POST', headers: { 'content-type': 'application/json', 'x-forwarded-for': '7.7.7.7' }, body: JSON.stringify({ reason: 'bug' }) });
+  assert.ok(((await aj('GET', '/allgames'))[1].find(g => g.slug === 'queued').rr || {}).bug >= 0, 'reasons are recorded');
+  await sj('POST', '/games/queued/comments', { text: '이상한 댓글' }, c2.token); const lc = (await sj('GET', '/games/queued/comments'))[1].list[0];
+  for (const t of [c2.token, c4.token, c5.token]) await sj('POST', '/games/queued/comments/' + lc.id + '/report', {}, t);
+  assert.ok(!(await sj('GET', '/games/queued/comments'))[1].list.some(c => c.id === lc.id), 'flagged comment auto-hidden'); assert.ok((await aj('GET', '/comments'))[1][0].hid, 'admin still sees it');
+  await aj('PUT', '/settings', { inviteCode: 'abc12' }); assert.equal((await sj('GET', '/site'))[1].invite, true);
+  assert.equal((await sj('POST', '/auth/signup', { email: 'c6@x.com', password: 'secret1', name: 'Six' }))[0], 403, 'invite code needed');
+  assert.equal((await sj('POST', '/auth/signup', { email: 'c6@x.com', password: 'secret1', name: 'Six', code: 'abc12' }))[0], 201, 'right code works'); await aj('PUT', '/settings', { inviteCode: '' });
+  assert.ok((await (await fetch(base + '/g/queued/')).text()).includes('data-gbhome'), 'home button injected in untrusted games');
+  assert.ok(!(await (await fetch(base + '/g/own/')).text().catch(() => '')).includes('data-gbhome'), 'not in trusted games');
+  assert.ok((await sj('GET', '/games'))[1].every(g => typeof g.wk === 'number'), 'weekly plays field');
   // admin panel: stats + user management
   const st = await (await fetch(base + '/api/admin/stats', { headers: { 'x-admin-key': 'k' } })).json();
   assert.ok(st.users >= 2 && st.games >= 1 && Array.isArray(st.recentUsers), 'dashboard stats');

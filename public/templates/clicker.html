@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>쿠키 키우기</title>
+<style>
+body{margin:0;background:#2b1d14;color:#fff;font:16px system-ui,sans-serif;text-align:center;padding:16px}
+#cookie{font-size:110px;background:none;border:0;cursor:pointer;transition:transform .08s;-webkit-tap-highlight-color:transparent}
+#cookie:active{transform:scale(.9)}
+button.up{display:block;width:100%;max-width:360px;margin:8px auto;padding:12px;border:0;border-radius:12px;background:#6d4c41;color:#fff;font:inherit}
+button.up:disabled{opacity:.45}
+</style></head><body>
+<!-- 방치형(클리커) 게임이에요. localStorage에 저장해서 다시 열어도 이어서 해요! -->
+<h2>🍪 쿠키 키우기</h2>
+<div style="font-size:28px"><b id="n">0</b> 개</div>
+<div class="muted" style="color:#d7ccc8">1초에 <b id="ps">0</b>개 자동으로 생겨요</div>
+<button id="cookie">🍪</button>
+<div id="shop"></div>
+<script>
+// 바꿔 보세요: 이름, 가격(cost), 1초에 늘어나는 양(ps)을 마음대로 고쳐 봐요!
+const ITEMS = [
+  { name: '👆 더 센 손가락 (+1 클릭)', cost: 15, click: 1 },
+  { name: '👵 할머니 (1초 +1)', cost: 50, ps: 1 },
+  { name: '🏭 공장 (1초 +8)', cost: 400, ps: 8 },
+  { name: '🚀 로켓 공장 (1초 +50)', cost: 3000, ps: 50 },
+];
+let S = JSON.parse(localStorage.getItem('cookie') || '{"n":0,"owned":[0,0,0,0]}');
+const $ = id => document.getElementById(id);
+const price = (i) => Math.ceil(ITEMS[i].cost * Math.pow(1.15, S.owned[i] || 0));
+const perClick = () => 1 + ITEMS.reduce((a, it, i) => a + (it.click || 0) * (S.owned[i] || 0), 0);
+const perSec = () => ITEMS.reduce((a, it, i) => a + (it.ps || 0) * (S.owned[i] || 0), 0);
+function draw() {
+  $('n').textContent = Math.floor(S.n); $('ps').textContent = perSec();
+  $('shop').innerHTML = '';
+  ITEMS.forEach((it, i) => { const b = document.createElement('button'); b.className = 'up'; b.disabled = S.n < price(i);
+    b.textContent = it.name + ' · ' + price(i) + '개 (가진 수 ' + (S.owned[i] || 0) + ')';
+    b.onclick = () => { if (S.n >= price(i)) { S.n -= price(i); S.owned[i] = (S.owned[i] || 0) + 1; save(); draw(); } };
+    $('shop').append(b); });
+}
+function save() { localStorage.setItem('cookie', JSON.stringify(S)); }
+$('cookie').onclick = () => { S.n += perClick(); draw(); };
+setInterval(() => { S.n += perSec() / 10; draw(); }, 100);
+setInterval(save, 3000);
+draw();
+</script></body></html>

@@ -15,7 +15,7 @@ iframe{flex:1;width:100%;border:0;background:#fff}
 </style></head><body>
 <header><b>✏️ 게임 만들기</b><span class="sp"></span><a href="/make.html">← 내 게임</a></header>
 <div id="need" hidden style="padding:16px">먼저 <a href="/make.html">로그인</a>해야 게임을 올릴 수 있어요. (만들고 실행해 보는 건 로그인 없이도 돼요!)</div>
-<div class="bar"><select id="tpl"><option value="blank">빈 게임</option><option value="tap">⚡ 10초 탭 (랭킹·같이하기)</option><option value="dodge">🟥 피하기 (랭킹)</option><option value="guess">🔢 숫자 맞히기 (랭킹)</option></select>
+<div class="bar"><select id="tpl"><option value="blank">빈 게임</option><option value="tap">⚡ 10초 탭 (랭킹·같이하기)</option><option value="dodge">🟥 피하기 (랭킹)</option><option value="guess">🔢 숫자 맞히기 (랭킹)</option><option value="clicker">🍪 쿠키 키우기 (방치형·저장)</option><option value="memory">🃏 카드 짝 맞추기 (랭킹)</option><option value="quiz">❓ 나만의 퀴즈 (랭킹)</option></select>
 <button class="alt" onclick="loadTpl()">불러오기</button></div>
 <div class="chips" id="chips"></div>
 <div class="tabs"><button id="t1" class="on" onclick="tab(1)">📝 코드</button><button id="t2" onclick="run()">▶ 실행해 보기</button></div>
