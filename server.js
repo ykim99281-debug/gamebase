@@ -33,7 +33,7 @@ async function loadState() {
   }
   if (!db.projects.default) newProject('default', 'default');
   if (!db.projects.studio) newProject('studio', 'studio'); // accounts of people who upload games
-  db.settings = { signupOpen: true, uploadOpen: true, banner: '', maintenance: false, maintMsg: '', maxUserGames: 3, maxUserGameMB: 6, maxChatFileMB: 3, badWords: [], blockedIps: [], requireApproval: false, commentsOpen: true, reportLimit: 3, welcomeMsg: '', quickReplies: [], msgPerMin: 20, uploadsPerHour: 10, ipRate: 300, ...(db.settings || {}) };
+  db.settings = { signupOpen: true, uploadOpen: true, banner: '', maintenance: false, maintMsg: '', maxUserGames: 3, maxUserGameMB: 6, maxChatFileMB: 3, badWords: [], blockedIps: [], requireApproval: false, commentsOpen: true, reportLimit: 3, popup: '', adminNotes: '', welcomeMsg: '', quickReplies: [], msgPerMin: 20, uploadsPerHour: 10, ipRate: 300, ...(db.settings || {}) };
   db.log = db.log || []; db.stats = db.stats || {}; db.events = db.events || []; db.comments = db.comments || {};
   db.chat = { codes: {}, friends: {}, reqs: [], msgs: {}, blocks: {}, read: {}, bc: [], ...(db.chat || {}) };
   db.chat.files = db.chat.files || {};
@@ -393,7 +393,7 @@ async function studio(req, res, p, admin, ip) {
   if (user) { const su = SU(user.uid); if (Date.now() - (su.last || 0) > 3e5) { su.last = Date.now(); save(); } }
   if (user && SU(user.uid).banned && (req.method !== 'GET' || p[2] === 'chat' || p[2] === 'mine')) return json(res, 403, { error: '정지된 계정이에요' });
   if (p[2] === 'events' && req.method === 'GET') { const n = Date.now(); return json(res, 200, db.events.filter(e => e.start <= n && n <= e.end).map(({ id, title, text, slug, end }) => ({ id, title, text, slug, end }))); }
-  if (p[2] === 'site' && req.method === 'GET') return json(res, 200, { cats: CATS, banner: db.settings.banner, signupOpen: db.settings.signupOpen, uploadOpen: db.settings.uploadOpen, maintenance: db.settings.maintenance });
+  if (p[2] === 'site' && req.method === 'GET') return json(res, 200, { cats: CATS, popup: db.settings.popup || '', banner: db.settings.banner, signupOpen: db.settings.signupOpen, uploadOpen: db.settings.uploadOpen, maintenance: db.settings.maintenance });
   if (p[2] === 'chat') return chat(req, res, p, user, ip);
   const live = () => Object.values(db.projects).flatMap(P => Object.values(P.games || {})).filter(g => g.listed && !g.hidden);
   const pubGame = s => { const [, g] = findGame(s); return g && g.listed && !g.hidden ? g : null; };
@@ -527,7 +527,7 @@ const server = http.createServer(async (req, res) => {
   if (p[1] === 'admin' && p[2] === 'settings') {
     if (!admin) return json(res, 401, { error: 'admin key required' });
     if (req.method === 'PUT') { const nb = await body(req, 1e4); if (!nb || nb.__tooBig) return json(res, 400, { error: 'invalid json' });
-      if ('signupOpen' in nb) db.settings.signupOpen = !!nb.signupOpen; if ('uploadOpen' in nb) db.settings.uploadOpen = !!nb.uploadOpen; if ('requireApproval' in nb) db.settings.requireApproval = !!nb.requireApproval; if ('commentsOpen' in nb) db.settings.commentsOpen = !!nb.commentsOpen; if ('banner' in nb) db.settings.banner = clean(nb.banner, 200);
+      if ('signupOpen' in nb) db.settings.signupOpen = !!nb.signupOpen; if ('uploadOpen' in nb) db.settings.uploadOpen = !!nb.uploadOpen; if ('requireApproval' in nb) db.settings.requireApproval = !!nb.requireApproval; if ('popup' in nb) db.settings.popup = clean(nb.popup, 200); if ('adminNotes' in nb) db.settings.adminNotes = String(nb.adminNotes || '').slice(0, 3000); if ('commentsOpen' in nb) db.settings.commentsOpen = !!nb.commentsOpen; if ('banner' in nb) db.settings.banner = clean(nb.banner, 200);
       if ('maintenance' in nb && !!nb.maintenance !== db.settings.maintenance) { db.settings.maintenance = !!nb.maintenance; logEv('admin', '점검 모드 ' + (db.settings.maintenance ? '켬' : '끔')); }
       if ('maintMsg' in nb) db.settings.maintMsg = clean(nb.maintMsg, 200);
       const num = (k, lo, hi) => { if (k in nb) { const v = Math.round(+nb[k]); if (v >= lo && v <= hi) db.settings[k] = v; } };

@@ -1,0 +1,56 @@
+<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GameBase 설명지</title>
+<style>
+body{margin:0;font:16px/1.6 system-ui,sans-serif;background:#0f1220;color:#e6e8f0}
+header{padding:14px 16px;background:#171b2f;display:flex;gap:10px;align-items:center;position:sticky;top:0}
+header b{font-size:19px;color:#ffb74d;flex:1}a{color:#80cbc4}
+.btn{background:#3949ab;color:#fff;text-decoration:none;border-radius:8px;padding:8px 12px}
+main{max-width:720px;margin:auto;padding:16px}
+.card{background:#171b2f;border-radius:12px;padding:14px 16px;margin-bottom:14px}
+h2{margin:0 0 6px;font-size:19px}h3{margin:12px 0 2px;font-size:16px;color:#9fa8da}
+ol,ul{margin:6px 0;padding-left:22px}.muted{color:#8a90b0;font-size:14px}
+nav{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}nav a{background:#171b2f;border-radius:20px;padding:6px 12px;text-decoration:none}
+.warn{background:#3e2723;border-radius:10px;padding:10px 12px}
+</style></head><body>
+<header><b>📖 GameBase 설명지</b><a class="btn" href="/">← 첫 화면</a></header>
+<main>
+<nav><a href="#play">🎮 게임 하기</a><a href="#make">🛠 게임 만들기</a><a href="#chat">💬 채팅</a><a href="#rules">📜 규칙</a><a href="#safe">🛡 안전</a><a href="#faq">❓ 자주 묻는 질문</a></nav>
+
+<div class="card" id="play"><h2>🎮 게임 하기</h2>
+<ol><li>첫 화면에서 마음에 드는 게임의 <b>▶ 하기</b>를 눌러요. 로그인 없이도 할 수 있어요.</li>
+<li>🔍 <b>검색창</b>으로 이름을 찾고, <b>분류 버튼</b>(액션·퍼즐…)으로 골라 봐요. 정렬은 최신순·인기순·좋아요순이에요.</li>
+<li>🎲 버튼을 누르면 <b>아무 게임</b>이나 시작해요.</li>
+<li>🤍 <b>좋아요</b>와 💬 <b>댓글</b>은 로그인해야 해요. 좋아요를 다시 누르면 취소돼요.</li>
+<li>이상한 게임은 🚩 <b>신고</b>! 여러 명이 신고하면 자동으로 숨겨지고 관리자가 확인해요.</li></ol></div>
+
+<div class="card" id="make"><h2>🛠 게임 만들기</h2>
+<p>첫 화면 위쪽 <b>🛠 내 게임 올리기</b> → 가입(또는 로그인)해요. 이메일은 진짜가 아니어도 돼요 (예: <code>abc123@test.com</code>). <b>비밀번호는 6글자 이상</b>이에요.</p>
+<h3>방법 1. 직접 만들기 (파일 필요 없음)</h3>
+<ol><li>초록색 <b>✏️ 여기서 직접 만들기</b>를 눌러요.</li><li>템플릿(빈 화면·탭 게임·피하기·숫자 맞히기) 중에 하나를 골라요.</li><li>코드를 고치고 <b>미리보기</b>로 해 봐요.</li><li>게임 주소와 이름을 쓰고 <b>올리기</b>!</li></ol>
+<h3>방법 2. 파일 올리기</h3>
+<p>내 컴퓨터·폰에 html 게임 파일이 있으면 <b>파일로 올리기</b>에서 올려요. 시작 파일 이름은 <code>index.html</code>이에요. (html이 하나뿐이면 자동)</p>
+<h3>올린 뒤에</h3>
+<ul><li>✏️ <b>고치기</b>: 코드를 다시 열어서 고쳐요.</li><li>🏷 <b>정보</b>: 한 줄 설명과 분류를 정해요. 첫 화면 카드에 보여요.</li><li>▶ 플레이, ❤️ 좋아요, 💬 댓글 숫자를 볼 수 있어요.</li></ul>
+<p class="muted">• 게임은 보통 3개까지, 합쳐서 6MB 이하예요 (관리자가 바꿀 수 있어요).<br>• 관리자가 확인한 뒤에 공개될 수도 있어요 (🕑 승인 대기). 승인·거절 소식은 채팅으로 와요.</p></div>
+
+<div class="card" id="chat"><h2>💬 채팅</h2>
+<ul><li>첫 화면 오른쪽 위 <b>💬 채팅</b>. <b>관리자와는 자동으로 친구</b>예요. 게임 만들어 달라고 부탁하거나 궁금한 걸 물어봐요.</li>
+<li>친구 사귀기: 내 <b>친구 코드</b>(6글자)를 알려 주거나, 친구 코드를 입력해서 요청을 보내요. 상대가 수락하면 친구!</li>
+<li>📎 버튼으로 <b>그림·파일</b>을 보낼 수 있어요 (그림은 바로 보이고, 위험한 파일은 막혀요. 2주 뒤 자동으로 지워져요).</li>
+<li>싫은 사람은 <b>차단</b>할 수 있어요.</li></ul></div>
+
+<div class="card" id="rules"><h2>📜 규칙</h2>
+<ul><li>내가 직접 만든 게임만 올려요. 남의 게임을 베끼지 않아요.</li><li>나쁜 말, 놀리기, 무서운 내용은 안 돼요. 걸러지는 말도 있어요.</li><li>규칙을 어기면 ⚠️ <b>경고</b>를 받고, <b>3번이면 자동 정지</b>돼요. 심하면 🔇 채팅·댓글이 막혀요.</li><li>한 번에 너무 많이 올리거나 보내면 잠깐 쉬어야 해요.</li></ul></div>
+
+<div class="card" id="safe"><h2>🛡 안전하게 쓰기</h2>
+<div class="warn"><b>꼭 지켜요!</b><ul><li>진짜 이름·전화번호·주소·학교를 <b>채팅, 게임, 별명에 쓰지 않아요</b>.</li><li>모르는 사람이 만나자거나 개인 정보를 물으면 대답하지 말고 <b>부모님이나 선생님께</b> 말해요.</li><li>이메일은 가짜(예: <code>abc@test.com</code>)로 가입해도 돼요. 대신 <b>비밀번호는 잊지 않게</b> 적어 둬요.</li><li>비밀번호는 아무에게도 알려 주지 않아요. 관리자도 물어보지 않아요.</li><li>게임은 안전한 칸막이 안에서 돌아가서 내 폰의 다른 정보는 볼 수 없어요.</li></ul></div></div>
+
+<div class="card" id="faq"><h2>❓ 자주 묻는 질문</h2>
+<h3>비밀번호를 잊었어요</h3><p>채팅은 로그인이 필요해서, 관리자에게 따로 연락해야 해요. 관리자가 <b>임시 비밀번호</b>를 만들어 줘요. 로그인한 뒤 <b>🔑 비밀번호 바꾸기</b>로 새로 정해요.</p>
+<h3>내 게임이 안 보여요</h3><p>🕑 승인 대기 중이거나, 신고가 쌓여서 숨겨졌을 수 있어요. <b>내 게임</b> 목록에 표시가 떠요. 채팅으로 관리자에게 물어봐요.</p>
+<h3>처음 열 때 오래 걸려요</h3><p>서버가 쉬고 있다가 깨어나느라 30~60초 걸릴 수 있어요. 기다리면 돼요!</p>
+<h3>게임 점수는 저장돼요?</h3><p>게임 안에서 <code>gb</code> 도구(점수판·저장)를 쓰면 돼요. 에디터의 💡 버튼에 예제가 있어요.</p>
+<h3>별명을 바꾸고 싶어요</h3><p>🛠 내 게임 올리기 화면의 <b>내 별명 바꾸기</b> (한 시간에 3번까지).</p>
+<h3>그만 쓰고 싶어요</h3><p>같은 화면 아래 <b>계정 탈퇴</b>를 누르면 내 게임과 채팅이 모두 지워져요.</p></div>
+<p class="muted" style="text-align:center">다시 보고 싶으면 첫 화면의 ❓ 버튼을 눌러요 😊</p>
+</main></body></html>

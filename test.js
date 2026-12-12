@@ -274,6 +274,7 @@ server.listen(0, async () => {
   await aj('PUT', '/settings', { reportLimit: 1 }); assert.equal((await aj('GET', '/settings'))[1].reportLimit, 1); await aj('PUT', '/settings', { reportLimit: 3 });
   assert.equal((await sj('DELETE', '/account', { password: 'bad' }, c3.token))[0], 403);
   assert.equal((await sj('DELETE', '/account', { password: 'secret1' }, c3.token))[0], 200); assert.equal((await sj('GET', '/liked', null, c3.token))[0], 200);
+  await aj('PUT', '/settings', { popup: '새 이벤트!', adminNotes: '할 일\n1. 검사' }); assert.equal((await sj('GET', '/site'))[1].popup, '새 이벤트!', 'popup is public'); assert.equal((await aj('GET', '/settings'))[1].adminNotes, '할 일\n1. 검사', 'notes keep newlines');
   // admin panel: stats + user management
   const st = await (await fetch(base + '/api/admin/stats', { headers: { 'x-admin-key': 'k' } })).json();
   assert.ok(st.users >= 2 && st.games >= 1 && Array.isArray(st.recentUsers), 'dashboard stats');
