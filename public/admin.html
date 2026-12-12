@@ -29,8 +29,10 @@ pre{background:#0b0e1a;padding:8px;border-radius:6px;overflow:auto;max-height:24
  <div class="tabs" id="tabs" hidden>
   <button id="tb-dash" class="on" onclick="tab('dash')">📊 대시보드</button>
   <button id="tb-games" onclick="tab('games')">🕹 게임<span class="bd" id="bd-games" hidden></span></button>
+  <button id="tb-rep" onclick="tab('rep')">🚩 신고<span class="bd" id="bd-rep" hidden></span></button>
   <button id="tb-chat" onclick="tab('chat')">💬 채팅<span class="bd" id="bd-chat" hidden></span></button>
   <button id="tb-users" onclick="tab('users')">👤 사용자</button>
+  <button id="tb-log" onclick="tab('log')">📜 로그</button>
   <button id="tb-data" onclick="tab('data')">🗄 데이터</button>
   <button id="tb-set" onclick="tab('set')">⚙ 설정</button>
   <button id="tb-out" onclick="logout()" style="margin-left:auto">로그아웃</button>
@@ -43,6 +45,7 @@ pre{background:#0b0e1a;padding:8px;border-radius:6px;overflow:auto;max-height:24
 <main id="panel" hidden>
 <!-- 대시보드 -->
 <section id="s-dash">
+ <div id="maintbar" hidden class="card" style="background:#4e342e;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><b>🔧 점검 모드가 켜져 있어요. 관리자 말고는 사이트를 못 써요.</b><span class="sp"></span><button onclick="setMaint(false)">점검 끄기</button></div>
  <div class="tiles" id="tiles"></div>
  <div class="card"><h3>⚡ 빠른 메뉴</h3><div class="quick">
   <button onclick="tab('chat')">💬 메시지 확인</button><button onclick="tab('games')">🕹 게임 올리기</button><button onclick="tab('games');setTimeout(()=>$('#modcard').scrollIntoView(),50)">🛡 신고 확인</button><button class="alt" onclick="tab('users')">👤 사용자</button></div></div>
@@ -61,6 +64,16 @@ pre{background:#0b0e1a;padding:8px;border-radius:6px;overflow:auto;max-height:24
   <label class="muted" style="display:block;margin:6px 0"><input type="checkbox" id="glist2" checked style="width:auto"> 첫 화면 게임 목록에도 보이기</label>
   <button onclick="upGame()" style="width:100%;margin:4px 0">올리기</button><div id="gmsg" class="muted"></div><div id="glist"></div></div>
  <div class="card" id="modcard"><h3>🛡 모든 게임 관리 <span class="muted" id="modn"></span></h3><div id="modlist"></div></div>
+</section>
+
+<!-- 신고 -->
+<section id="s-rep" hidden>
+ <div class="card"><h3>🚩 신고된·숨겨진 게임 <span class="muted" id="repn"></span></h3><p class="muted">신고가 3번 쌓이면 자동으로 숨겨져요. 확인하고 <b>복구</b>하거나 <b>삭제</b>하세요.</p><div id="replist"></div></div>
+</section>
+
+<!-- 로그 -->
+<section id="s-log" hidden>
+ <div class="card"><h3>📜 활동 기록 <span class="muted">(최근 150개)</span></h3><div id="loglist"></div><button class="alt" onclick="loadLog()" style="margin-top:8px">새로고침</button></div>
 </section>
 
 <!-- 채팅 -->
@@ -85,6 +98,18 @@ pre{background:#0b0e1a;padding:8px;border-radius:6px;overflow:auto;max-height:24
   <label style="display:flex;gap:10px;align-items:center;margin:10px 0"><input type="checkbox" id="setSignup" style="width:auto" onchange="saveSet()"> <span><b>새 가입 받기</b><br><span class="muted">끄면 새로 가입할 수 없어요 (이미 가입한 사람은 괜찮아요)</span></span></label>
   <label style="display:flex;gap:10px;align-items:center;margin:10px 0"><input type="checkbox" id="setUpload" style="width:auto" onchange="saveSet()"> <span><b>게임 올리기 허용</b><br><span class="muted">끄면 친구들이 새 게임을 올릴 수 없어요 (점검할 때 써요)</span></span></label>
   <b>📣 첫 화면 배너 공지</b><div class="row" style="margin-top:6px"><input id="setBanner" maxlength="200" placeholder="첫 화면 맨 위에 보여요 (비우면 안 보여요)"><button onclick="saveSet()" style="flex:0 0 auto">저장</button></div><div id="setMsg" class="muted" style="margin-top:6px"></div></div>
+ <div class="card"><h3>🔧 점검 모드</h3><p class="muted">켜면 관리자 말고는 사이트·게임·채팅을 못 쓰고 "점검 중" 화면이 떠요. 큰 업데이트를 할 때 써요.</p>
+  <input id="maintMsg" maxlength="200" placeholder="점검 화면에 보일 말 (예: 신나는 새 기능을 넣는 중이에요!)" style="width:100%;margin:6px 0">
+  <div class="row"><button id="maintBtn" onclick="setMaint()">점검 시작</button></div></div>
+ <div class="card"><h3>📈 서버 한도</h3><p class="muted">여기서 숫자를 바꾸면 바로 적용돼요. (서버 메모리는 무료 512MB라서 너무 크게 하면 느려질 수 있어요)</p>
+  <table>
+   <tr><td>한 사람이 올릴 수 있는 게임 수</td><td><input id="lmGames" type="number" min="1" max="20" style="width:80px"> 개 <span class="muted">(1~20)</span></td></tr>
+   <tr><td>게임 하나 크기 제한</td><td><input id="lmMB" type="number" min="1" max="20" style="width:80px"> MB <span class="muted">(1~20)</span></td></tr>
+   <tr><td>1분에 보낼 수 있는 채팅</td><td><input id="lmMsg" type="number" min="5" max="120" style="width:80px"> 개 <span class="muted">(5~120)</span></td></tr>
+   <tr><td>1시간에 올릴 수 있는 횟수</td><td><input id="lmUp" type="number" min="1" max="60" style="width:80px"> 번 <span class="muted">(1~60)</span></td></tr>
+   <tr><td>한 곳(IP)에서 1분에 요청</td><td><input id="lmIp" type="number" min="60" max="3000" style="width:80px"> 번 <span class="muted">(60~3000)</span></td></tr>
+  </table><button onclick="saveLimits()" style="margin-top:10px">한도 저장</button> <span id="lmMsgOut" class="muted"></span></div>
+ <div class="card"><h3>💾 백업</h3><p class="muted">계정·게임 정보·채팅·설정을 파일로 받아요. <b>게임 파일 자체는 안 들어 있어요.</b> 비밀번호 정보가 들어 있으니 <b>남에게 주면 안 돼요.</b></p><button onclick="backup()">백업 파일 받기</button> <span id="bkMsg" class="muted"></span></div>
  <div class="card"><h3>🔗 바로가기</h3><a href="/" target="_blank">🏠 첫 화면</a> · <a href="/make.html" target="_blank">🛠 올리기</a> · <a href="/editor.html" target="_blank">✏️ 편집기</a> · <a href="/chat.html" target="_blank">💬 채팅</a></div>
 </section>
 
@@ -154,11 +179,23 @@ async function rule(col,k,v){const cur=__o.rules[col];cur[k]=v;await api('/admin
 
 
 // ---------- 패널 ----------
-async function loadSet(){const s=await api('/admin/settings');$('#setSignup').checked=s.signupOpen;$('#setUpload').checked=s.uploadOpen;$('#setBanner').value=s.banner||''}
+function fillSet(s){$('#lmGames').value=s.maxUserGames;$('#lmMB').value=s.maxUserGameMB;$('#lmMsg').value=s.msgPerMin;$('#lmUp').value=s.uploadsPerHour;$('#lmIp').value=s.ipRate;$('#maintMsg').value=s.maintMsg||'';$('#maintBtn').textContent=s.maintenance?'점검 끝내기':'점검 시작';$('#maintBtn').className=s.maintenance?'':'red'}
+async function saveLimits(){const s=await api('/admin/settings',{method:'PUT',body:JSON.stringify({maxUserGames:$('#lmGames').value,maxUserGameMB:$('#lmMB').value,msgPerMin:$('#lmMsg').value,uploadsPerHour:$('#lmUp').value,ipRate:$('#lmIp').value})});fillSet(s);$('#lmMsgOut').textContent='✅ 저장했어요 (범위를 넘는 숫자는 무시돼요)';setTimeout(()=>$('#lmMsgOut').textContent='',3000)}
+async function setMaint(on){const cur=await api('/admin/settings');const want=on===undefined?!cur.maintenance:on;
+  if(want&&!confirm('점검 모드를 켤까요? 관리자 말고는 사이트를 못 써요.'))return;
+  const s=await api('/admin/settings',{method:'PUT',body:JSON.stringify({maintenance:want,maintMsg:$('#maintMsg').value})});fillSet(s);$('#maintbar').hidden=!s.maintenance;if(TABN==='dash')loadDash()}
+async function backup(){try{const r=await fetch('/api/admin/backup',{headers:{'x-admin-key':$('#key').value}});if(!r.ok)throw new Error(r.status);const b=await r.blob(),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='gamebase-backup-'+new Date().toISOString().slice(0,10)+'.json';a.click();$('#bkMsg').textContent='✅ 받았어요'}catch(e){$('#bkMsg').textContent='❌ 실패 '+e.message}}
+const ICON={signup:'🆕',upload:'🎮',report:'🚩',hide:'🙈',delete:'🗑',admin:'🛠'};
+async function loadLog(){const l=await api('/admin/log');$('#loglist').innerHTML=l.length?'<table>'+l.map(e=>`<tr><td>${ICON[e.type]||'•'}</td><td>${esc(e.text)}</td><td class="muted">${ago(e.at)}</td></tr>`).join('')+'</table>':'<span class="muted">아직 기록이 없어요</span>'}
+async function loadRep(){const gs=(await api('/admin/allgames')).filter(g=>g.reports||g.hidden);$('#repn').textContent='('+gs.length+')';
+  $('#replist').innerHTML=gs.length?'<table>'+gs.map(g=>`<tr><td><a href="/g/${esc(g.slug)}/" target="_blank">${esc(g.name)}</a> ${g.hidden?'<b style="color:#ef5350">숨김</b>':''}<br><span class="muted">${esc(g.slug)} · ${esc(g.by||'-')} · 신고 ${g.reports}번</span></td><td style="white-space:nowrap"><button onclick="repAct('${esc(g.slug)}','${g.hidden?'show':'hide'}')">${g.hidden?'복구':'숨김'}</button> <button class="red" onclick="repDel('${esc(g.slug)}')">삭제</button></td></tr>`).join('')+'</table>':'<span class="muted">신고된 게임이 없어요 👍</span>'}
+async function repAct(s,a){await api('/admin/allgames/'+s+'/'+a,{method:'POST',body:'{}'});loadRep()}
+async function repDel(s){if(confirm(s+' 게임을 삭제할까요?')){await api('/admin/allgames/'+s,{method:'DELETE'});loadRep()}}
+async function loadSet(){const s=await api('/admin/settings');fillSet(s);$('#setSignup').checked=s.signupOpen;$('#setUpload').checked=s.uploadOpen;$('#setBanner').value=s.banner||''}
 async function saveSet(){const s=await api('/admin/settings',{method:'PUT',body:JSON.stringify({signupOpen:$('#setSignup').checked,uploadOpen:$('#setUpload').checked,banner:$('#setBanner').value})});$('#setMsg').textContent='✅ 저장했어요';setTimeout(()=>$('#setMsg').textContent='',2000)}
 const ago=t=>{const d=Date.now()-t,m=d/6e4;return m<1?'방금':m<60?Math.floor(m)+'분 전':m<1440?Math.floor(m/60)+'시간 전':Math.floor(m/1440)+'일 전'};
-function tab(n){TABN=n;for(const k of ['dash','games','chat','users','data','set']){$('#s-'+k).hidden=k!==n;$('#tb-'+k).className=k===n?'on':''}
-  if(n==='dash')loadDash();if(n==='games'){loadGames();loadMod()}if(n==='chat')loadChat();if(n==='users')loadUsers();if(n==='data')loadData();if(n==='set')loadSet()}
+function tab(n){TABN=n;for(const k of ['dash','games','rep','chat','users','log','data','set']){$('#s-'+k).hidden=k!==n;$('#tb-'+k).className=k===n?'on':''}
+  if(n==='dash')loadDash();if(n==='games'){loadGames();loadMod()}if(n==='chat')loadChat();if(n==='users')loadUsers();if(n==='data')loadData();if(n==='set')loadSet();if(n==='rep')loadRep();if(n==='log')loadLog()}
 async function connect(){
   const k=$('#key').value.trim();if(!k)return;$('#lmsg').textContent='연결 중…';
   try{await api('/admin/stats');localStorage.gk=k;connected=true;$('#loginbox').hidden=true;$('#panel').hidden=false;$('#tabs').hidden=false;tab('dash')}
@@ -170,12 +207,13 @@ async function loadDash(){
     .map(([i,l,n,w])=>`<div class="tile ${w?'warn':''}"><b>${n}</b><span>${i} ${l}</span></div>`).join('');
   $('#rUsers').innerHTML=s.recentUsers.length?'<table>'+s.recentUsers.map(u=>`<tr><td>${esc(u.name)}</td><td class="muted">${ago(u.created)}</td></tr>`).join('')+'</table>':'<span class="muted">아직 없어요</span>';
   $('#rGames').innerHTML=s.recentGames.length?'<table>'+s.recentGames.map(g=>`<tr><td><a href="/g/${esc(g.slug)}/" target="_blank">${esc(g.name)}</a></td><td class="muted">${esc(g.by||'-')} · ${ago(g.created)}</td></tr>`).join('')+'</table>':'<span class="muted">아직 없어요</span>';
+  $('#maintbar').hidden=!s.maintenance;
   $('#plays').textContent='(전체 '+s.plays+'회)';
   $('#rTop').innerHTML=s.topGames.length?'<table>'+s.topGames.map((g,i)=>`<tr><td>${i+1}</td><td><a href="/g/${esc(g.slug)}/" target="_blank">${esc(g.name)}</a></td><td class="muted">▶ ${g.plays}회</td></tr>`).join('')+'</table>':'<span class="muted">아직 플레이 기록이 없어요</span>';
   const v=s.server,up=v.uptime<3600?Math.floor(v.uptime/60)+'분':Math.floor(v.uptime/3600)+'시간 '+Math.floor(v.uptime%3600/60)+'분';
   $('#rSrv').innerHTML=`<table><tr><td>켜진 지</td><td>${up}</td></tr><tr><td>메모리</td><td>${v.rssMB}MB / 512MB</td></tr><tr><td>저장 방식</td><td>${esc(v.storage)}</td></tr><tr><td>게임 용량</td><td>${v.gameMB}MB</td></tr><tr><td>채팅 메시지</td><td>${v.chatMsgs}개</td></tr></table>`;
   badges(s)}
-function badges(s){const set=(id,n)=>{const e=$(id);e.hidden=!n;e.textContent=n};set('#bd-chat',s.unread);set('#bd-games',s.reported+s.hidden)}
+function badges(s){const set=(id,n)=>{const e=$(id);e.hidden=!n;e.textContent=n};set('#bd-chat',s.unread);set('#bd-games',s.reported+s.hidden);set('#bd-rep',s.reportedList)}
 async function loadUsers(){USERS=await api('/admin/studio/users');$('#un').textContent='('+USERS.length+'명)';drawUsers()}
 function drawUsers(){const q=($('#usearch').value||'').toLowerCase(),l=USERS.filter(u=>(u.name+u.email).toLowerCase().includes(q));
   $('#ulist').innerHTML=l.length?'<table>'+l.map(u=>`<tr><td><b>${esc(u.name)}</b>${u.banned?' <b style="color:#ef5350">정지</b>':''}<br><span class="muted">${esc(u.email)}</span></td><td class="muted">게임 ${u.games}<br>친구 ${u.friends}</td><td class="muted">${ago(u.created)}</td><td style="white-space:nowrap"><button onclick="openTh('${u.id}');tab('chat')" class="alt">💬</button> <button class="alt" title="임시 비밀번호" onclick="resetPw('${u.id}','${esc(u.name)}')">🔑</button> <button class="${u.banned?'':'alt'}" onclick="banUser('${u.id}',${u.banned?0:1})">${u.banned?'해제':'🚫'}</button> <button class="red" onclick="delUser('${u.id}','${esc(u.name)}')">삭제</button></td></tr>`).join('')+'</table>':'<span class="muted">없어요</span>'}

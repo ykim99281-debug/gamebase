@@ -160,6 +160,24 @@ server.listen(0, async () => {
   assert.equal((await sj('POST', '/auth/login', { email: 'c1@x.com', password: tmp }))[0], 200, 'temp password works');
   assert.equal((await aj('GET', '/chat/broadcasts'))[1].length, 1); const bid = (await aj('GET', '/chat/broadcasts'))[1][0].id;
   assert.equal((await aj('DELETE', '/chat/broadcast/' + bid))[0], 200); assert.equal((await aj('GET', '/chat/broadcasts'))[1].length, 0, 'broadcast removed');
+  // limits, maintenance mode, log, backup
+  await aj('PUT', '/settings', { maxUserGames: 1 });
+  const [, cx] = await sj('POST', '/auth/signup', { email: 'cx@x.com', password: 'secret1', name: 'CX' });
+  assert.equal((await sj('POST', '/games', gp('cx-one'), cx.token))[0], 201); assert.equal((await sj('POST', '/games', gp('cx-two'), cx.token))[0], 403, 'limit from settings (1 game)');
+  await aj('PUT', '/settings', { maxUserGames: 5, maxUserGameMB: 99 }); assert.equal((await aj('GET', '/settings'))[1].maxUserGameMB, 6, 'out-of-range value ignored');
+  assert.equal((await sj('POST', '/games', gp('cx-two'), cx.token))[0], 201, 'raised limit applies immediately');
+  await aj('PUT', '/settings', { maintenance: true, maintMsg: '업데이트 중!' });
+  const mp = await fetch(base + '/'); assert.equal(mp.status, 503); assert.ok((await mp.text()).includes('업데이트 중!'), 'maintenance page');
+  assert.equal((await fetch(base + '/g/kid-four/')).status, 503, 'games blocked during maintenance');
+  assert.equal((await sj('GET', '/games'))[0], 503, 'api blocked during maintenance');
+  assert.equal((await sj('GET', '/site'))[1].maintenance, true, 'site status still readable');
+  assert.equal((await fetch(base + '/admin.html')).status, 200, 'admin page reachable in maintenance');
+  assert.equal((await aj('GET', '/stats'))[0], 200, 'admin api reachable in maintenance');
+  await aj('PUT', '/settings', { maintenance: false });
+  assert.equal((await fetch(base + '/')).status, 200, 'back to normal');
+  const lg = (await aj('GET', '/log'))[1]; assert.ok(lg.some(e => e.type === 'signup') && lg.some(e => e.type === 'upload') && lg.some(e => /점검 모드 켬/.test(e.text)), 'activity log');
+  const bk = await (await fetch(base + '/api/admin/backup', { headers: { 'x-admin-key': 'k' } })).json(); assert.ok(bk.projects && !bk.adminKey && !bk.secret, 'backup has no server secrets');
+  assert.equal((await fetch(base + '/api/admin/backup')).status, 401);
   // admin panel: stats + user management
   const st = await (await fetch(base + '/api/admin/stats', { headers: { 'x-admin-key': 'k' } })).json();
   assert.ok(st.users >= 2 && st.games >= 1 && Array.isArray(st.recentUsers), 'dashboard stats');
