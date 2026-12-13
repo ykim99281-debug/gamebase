@@ -1,0 +1,18 @@
+<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><style>html,body{margin:0;background:#0d1226;color:#fff;font:16px system-ui,sans-serif;text-align:center;touch-action:manipulation;user-select:none}button{font:inherit;color:#fff;border:0;border-radius:12px;background:#3f51b5;padding:10px 18px;margin:6px}canvas{background:#161c3a;border-radius:10px;max-width:96vw}</style></head><body>
+<h3>💣 지뢰찾기 <small>최고 <b id=b>-</b></small></h3><div>💣 <b id=m>10</b> · 시간 <b id=t>0</b> <button onclick="mode=!mode;md.textContent=mode?'🚩 깃발':'👆 열기'" id=md>👆 열기</button><button onclick="init()">새 판</button></div><div id=msg style="height:24px"></div>
+<div id=g style="display:grid;grid-template-columns:repeat(9,36px);gap:2px;justify-content:center;margin-top:8px"></div><div style="margin-top:8px" class=sm>꾹 누르면 깃발 🚩 (또는 위 버튼으로 모드 바꾸기)</div>
+<script>
+const R=9,C=9,M=10;let cells,over,first,tm,iv,mode=false,best=+localStorage.getItem('mn')||0;if(best)b.textContent=best+'초';
+function init(){over=0;first=1;tm=0;t.textContent=0;m.textContent=M;msg.textContent='';clearInterval(iv);g.textContent='';cells=[];for(let i=0;i<R*C;i++){const e=document.createElement('div');e.style.cssText='height:36px;line-height:36px;background:#3f51b5;border-radius:6px;font-weight:bold';let pt;e.onpointerdown=()=>{pt=setTimeout(()=>{pt=0;flag(i)},400)};e.onpointerup=()=>{if(pt){clearTimeout(pt);mode?flag(i):open(i)}};e.onpointerleave=()=>clearTimeout(pt);e.oncontextmenu=ev=>{ev.preventDefault();flag(i)};g.appendChild(e);cells.push({e,mine:0,open:0,flag:0,n:0})}}
+const nb=i=>{const r=i/C|0,c=i%C,o=[];for(let a=-1;a<=1;a++)for(let d=-1;d<=1;d++){if(!a&&!d)continue;const y=r+a,x=c+d;if(y>=0&&y<R&&x>=0&&x<C)o.push(y*C+x)}return o};
+function place(s){let k=0;while(k<M){const i=Math.random()*R*C|0;if(i==s||nb(s).includes(i)||cells[i].mine)continue;cells[i].mine=1;k++}cells.forEach((c,i)=>c.n=nb(i).filter(j=>cells[j].mine).length)}
+function flag(i){if(over||cells[i].open)return;cells[i].flag^=1;cells[i].e.textContent=cells[i].flag?'🚩':'';m.textContent=M-cells.filter(c=>c.flag).length}
+const COL=['','#4fc3f7','#81c784','#ff8a65','#ba68c8','#ffb74d','#4db6ac','#fff','#fff'];
+function open(i){if(over||cells[i].open||cells[i].flag)return;if(first){first=0;place(i);iv=setInterval(()=>t.textContent=++tm,1000)}const c=cells[i];c.open=1;c.e.style.background='#222a52';
+ if(c.mine){c.e.textContent='💥';return lose()}
+ if(c.n){c.e.textContent=c.n;c.e.style.color=COL[c.n]}else nb(i).forEach(open);
+ if(cells.every(x=>x.open||x.mine))win()}
+function lose(){over=1;clearInterval(iv);cells.forEach(c=>{if(c.mine&&!c.flag)c.e.textContent='💣'});msg.textContent='💥 펑! 다시 해봐요'}
+function win(){over=1;clearInterval(iv);msg.textContent='🎉 성공! '+tm+'초';if(!best||tm<best){best=tm;localStorage.setItem('mn',tm);b.textContent=tm+'초'}}
+init();
+</script></body></html>

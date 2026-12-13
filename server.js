@@ -635,6 +635,7 @@ const server = http.createServer(async (req, res) => {
   if (p[1] === 'admin' && (p[2] === 'staff' || p[2] === 'audit')) { // owner only: hiring staff
     if (!admin) return json(res, 401, { error: 'admin key required' });
     if (actor.role !== 'owner') return json(res, 403, { error: '대표 관리자만 할 수 있어요' });
+    if (p[2] === 'audit' && req.method === 'DELETE') { db.audit = []; logEv('admin', '직원 활동 기록 지움'); save(); return json(res, 200, { ok: true }); }
     if (p[2] === 'audit') return json(res, 200, [...db.audit].reverse().slice(0, 200));
     if (req.method === 'GET' && !p[3]) return json(res, 200, db.staff.map(({ hash, ...s }) => s));
     if (req.method === 'POST' && !p[3]) {

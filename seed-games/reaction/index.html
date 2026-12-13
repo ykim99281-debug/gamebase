@@ -1,0 +1,9 @@
+<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><style>html,body{margin:0;background:#0d1226;color:#fff;font:16px system-ui,sans-serif;text-align:center;touch-action:manipulation;user-select:none}button{font:inherit;color:#fff;border:0;border-radius:12px;background:#3f51b5;padding:10px 18px;margin:6px}canvas{background:#161c3a;border-radius:10px;max-width:96vw}</style></head><body>
+<h3>⚡ 반응속도 테스트 <small>최고 <b id=b>-</b></small></h3>
+<div id=box style="height:260px;margin:12px;border-radius:18px;background:#b71c1c;display:flex;align-items:center;justify-content:center;font-size:24px;padding:10px">눌러서 시작!</div><div id=list></div>
+<script>
+let st=0,to,state=0,res=[],best=+localStorage.getItem('rx')||0;if(best)b.textContent=best+'ms';
+box.onpointerdown=()=>{if(state==0){state=1;box.style.background='#b71c1c';box.textContent='초록색이 되면 눌러요!';to=setTimeout(()=>{state=2;box.style.background='#2e7d32';box.textContent='지금!!';st=performance.now()},1000+Math.random()*3000)}
+ else if(state==1){clearTimeout(to);state=0;box.textContent='😅 너무 빨라요! 다시 눌러서 시작';box.style.background='#e65100'}
+ else if(state==2){const ms=Math.round(performance.now()-st);state=0;box.style.background='#1565c0';box.innerHTML='⚡ '+ms+'ms<br><small>다시 하려면 눌러요</small>';res.unshift(ms);res=res.slice(0,5);list.textContent='최근: '+res.join(' · ')+' ms';if(!best||ms<best){best=ms;localStorage.setItem('rx',ms);b.textContent=ms+'ms 🏅'}}};
+</script></body></html>

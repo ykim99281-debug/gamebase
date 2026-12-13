@@ -1,0 +1,19 @@
+<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><style>html,body{margin:0;background:#0d1226;color:#fff;font:16px system-ui,sans-serif;text-align:center;touch-action:manipulation;user-select:none}button{font:inherit;color:#fff;border:0;border-radius:12px;background:#3f51b5;padding:10px 18px;margin:6px}canvas{background:#161c3a;border-radius:10px;max-width:96vw}</style></head><body>
+<h3>🐤 플래피 버드 <small>최고 <b id=b>0</b></small></h3><div>점수 <b id=s>0</b></div><canvas id=c width=320 height=480></canvas><div>화면을 탭해서 날아올라요!</div>
+<script>
+const x=c.getContext('2d');let by,vy,pipes,sc,run=0,fr,best=+localStorage.getItem('flp')||0;b.textContent=best;
+let AC;function snd(f,d){try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();const o=AC.createOscillator(),g=AC.createGain();o.frequency.value=f;g.gain.value=.04;o.connect(g);g.connect(AC.destination);o.start();g.gain.exponentialRampToValueAtTime(.0001,AC.currentTime+d);o.stop(AC.currentTime+d)}catch(e){}}
+function reset(){by=220;vy=0;pipes=[];sc=0;fr=0;s.textContent=0}
+function flap(){if(!run){reset();run=1}vy=-7.2;snd(700,.08)}
+c.addEventListener('pointerdown',e=>{e.preventDefault();flap()});addEventListener('keydown',e=>{if(e.key==' '||e.key=='ArrowUp')flap()});
+function loop(){requestAnimationFrame(loop);x.fillStyle='#4fc3f7';x.fillRect(0,0,320,480);x.fillStyle='#8bc34a';x.fillRect(0,440,320,40);
+ if(run){fr++;vy+=.42;by+=vy;if(fr%90==1)pipes.push({x:330,gap:110+Math.random()*0,y:90+Math.random()*220});pipes.forEach(p=>p.x-=2.4);
+ if(pipes.length&&pipes[0].x<-60)pipes.shift();
+ pipes.forEach(p=>{if(!p.s&&p.x+50<60){p.s=1;sc++;s.textContent=sc;snd(1000,.1)}if(60+12>p.x&&60-12<p.x+50&&(by-12<p.y||by+12>p.y+p.gap))die()});
+ if(by>428||by<-20)die()}
+ pipes.forEach(p=>{x.fillStyle='#2e7d32';x.fillRect(p.x,0,50,p.y);x.fillRect(p.x,p.y+p.gap,50,440-p.y-p.gap)});
+ x.save();x.translate(60,by);x.rotate(Math.max(-.5,Math.min(1,vy/10)));x.font='28px sans-serif';x.textAlign='center';x.fillText('🐤',0,10);x.restore();
+ if(!run){x.fillStyle='#fff';x.font='22px sans-serif';x.textAlign='center';x.fillText(sc?'💥 '+sc+'점! 탭해서 다시':'탭해서 시작!',160,240)}}
+function die(){run=0;snd(150,.4);if(sc>best){best=sc;localStorage.setItem('flp',best);b.textContent=best}}
+reset();loop();
+</script></body></html>

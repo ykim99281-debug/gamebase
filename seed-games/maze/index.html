@@ -1,0 +1,16 @@
+<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><style>html,body{margin:0;background:#0d1226;color:#fff;font:16px system-ui,sans-serif;text-align:center;touch-action:manipulation;user-select:none}button{font:inherit;color:#fff;border:0;border-radius:12px;background:#3f51b5;padding:10px 18px;margin:6px}canvas{background:#161c3a;border-radius:10px;max-width:96vw}</style></head><body>
+<h3>🌀 미로 탈출 <small>레벨 <b id=lv>1</b> · 최고 <b id=b>1</b></small></h3><div>시간 <b id=t>0</b>초</div><canvas id=c width=330 height=330></canvas><div>손가락으로 끌어서 🟡를 움직여요 (또는 방향키)<br>🟢 도착점까지 가요!</div><button onclick="lvl=1;gen()">처음부터</button>
+<script>
+const x=c.getContext('2d');let lvl=1,N,W,cs,px,py,st,iv,best=+localStorage.getItem('mz')||1;b.textContent=best;
+function gen(){N=Math.min(6+lvl*2,21);cs=Math.floor(330/N);W=Array.from({length:N},()=>Array.from({length:N},()=>({n:1,e:1,s:1,w:1,v:0})));
+ const stack=[[0,0]];W[0][0].v=1;while(stack.length){const [cx,cy]=stack[stack.length-1],o=[];[[0,-1,'n','s'],[1,0,'e','w'],[0,1,'s','n'],[-1,0,'w','e']].forEach(([dx,dy,a,bb])=>{const nx=cx+dx,ny=cy+dy;if(nx>=0&&ny>=0&&nx<N&&ny<N&&!W[ny][nx].v)o.push([nx,ny,a,bb])});
+  if(!o.length){stack.pop();continue}const [nx,ny,a,bb]=o[Math.random()*o.length|0];W[cy][cx][a]=0;W[ny][nx][bb]=0;W[ny][nx].v=1;stack.push([nx,ny])}
+ px=py=0;lv.textContent=lvl;st=Date.now();clearInterval(iv);iv=setInterval(()=>t.textContent=((Date.now()-st)/1e3|0),500);draw()}
+function draw(){x.clearRect(0,0,330,330);x.strokeStyle='#90caf9';x.lineWidth=2;x.beginPath();for(let j=0;j<N;j++)for(let i=0;i<N;i++){const w=W[j][i],X=i*cs,Y=j*cs;if(w.n){x.moveTo(X,Y);x.lineTo(X+cs,Y)}if(w.w){x.moveTo(X,Y);x.lineTo(X,Y+cs)}if(w.s){x.moveTo(X,Y+cs);x.lineTo(X+cs,Y+cs)}if(w.e){x.moveTo(X+cs,Y);x.lineTo(X+cs,Y+cs)}}x.stroke();
+ x.fillStyle='#66bb6a';x.fillRect((N-1)*cs+4,(N-1)*cs+4,cs-8,cs-8);x.fillStyle='#ffd54f';x.beginPath();x.arc(px*cs+cs/2,py*cs+cs/2,cs/2-4,0,6.28);x.fill()}
+function mv(dx,dy){const w=W[py][px];if(dx==1&&w.e||dx==-1&&w.w||dy==1&&w.s||dy==-1&&w.n)return false;px+=dx;py+=dy;draw();if(px==N-1&&py==N-1){clearInterval(iv);if(lvl>best){best=lvl;localStorage.setItem('mz',best);b.textContent=best}lvl++;setTimeout(gen,400)}return true}
+addEventListener('keydown',e=>{const m={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];if(m){e.preventDefault();mv(...m)}});
+let lx,ly;function pm(e){const r=c.getBoundingClientRect();const p=e.touches?e.touches[0]:e;const X=(p.clientX-r.left)*330/r.width,Y=(p.clientY-r.top)*330/r.height;const tx=Math.floor(X/cs),ty=Math.floor(Y/cs);for(let k=0;k<4;k++){if(tx>px)mv(1,0)||0;else if(tx<px)mv(-1,0)||0;else if(ty>py)mv(0,1);else if(ty<py)mv(0,-1)}}
+c.addEventListener('touchmove',e=>{e.preventDefault();pm(e)},{passive:false});c.addEventListener('pointermove',e=>{if(e.buttons)pm(e)});
+gen();
+</script></body></html>
