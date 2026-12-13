@@ -115,9 +115,10 @@ function drawTop(){
   const by={};for(const g of ALL){if(!g.by)continue;const c=by[g.by]||(by[g.by]={n:g.by,games:0,score:0,ver:false});c.games++;c.score+=g.plays+g.likes*5;c.ver=c.ver||g.ver}
   const cr=Object.values(by).sort((a,b)=>b.score-a.score).slice(0,6);$('crBox').hidden=cr.length<2;
   $('cr').innerHTML=cr.map((c,i)=>`<button class="btn sm rep" onclick="who('${esc(c.n)}')">${i===0?'👑 ':''}${esc(c.n)}${c.ver?' ✔':''} · ${c.games}게임</button>`).join('')}
-async function load(){
-  try{ALL=await (await fetch('/api/studio/games')).json();draw()}
-  catch(e){$('list').innerHTML='<p class="muted">불러오지 못했어요. 잠시 후 새로고침해 주세요 (서버가 깨어나는 중일 수 있어요).</p>'}}
+async function load(n=0){
+  try{const r=await fetch('/api/studio/games');if(!r.ok)throw 0;ALL=await r.json();draw()}
+  catch(e){if(n<8){$('list').innerHTML='<p class="muted">😴 서버가 깨어나는 중이에요… 잠깐만 기다려요 ('+(n+1)+')</p>';setTimeout(()=>load(n+1),5000)}
+    else $('list').innerHTML='<p class="muted">불러오지 못했어요. <a href="#" onclick="load();return false">다시 시도</a></p>'}}
 function who(n){if(!n)return;$('q').value=n;PAGE=1;draw();$('q').scrollIntoView({behavior:'smooth'})}
 function seen(s){const r=REC().filter(x=>x!==s);r.unshift(s);localStorage.recent=JSON.stringify(r.slice(0,12))}
 function rnd(){if(!ALL.length)return;const s=ALL[Math.floor(Math.random()*ALL.length)].slug;seen(s);location.href='/g/'+s+'/'}

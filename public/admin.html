@@ -486,7 +486,7 @@ async function loadDash(){
   $('#plays').textContent='(전체 '+s.plays+'회)';
   $('#rTop').innerHTML=s.topGames.length?'<table>'+s.topGames.map((g,i)=>`<tr><td>${i+1}</td><td><a href="/g/${esc(g.slug)}/" target="_blank">${esc(g.name)}</a></td><td class="muted">▶ ${g.plays}회</td></tr>`).join('')+'</table>':'<span class="muted">아직 플레이 기록이 없어요</span>';
   const v=s.server,up=v.uptime<3600?Math.floor(v.uptime/60)+'분':Math.floor(v.uptime/3600)+'시간 '+Math.floor(v.uptime%3600/60)+'분';
-  $('#rSrv').innerHTML=`<table><tr><td>켜진 지</td><td>${up}</td></tr><tr><td>메모리</td><td>${v.rssMB}MB / 512MB</td></tr><tr><td>저장 방식</td><td>${esc(v.storage)}</td></tr><tr><td>게임 용량</td><td>${v.gameMB}MB</td></tr><tr><td>채팅 메시지</td><td>${v.chatMsgs}개</td></tr></table>`;
+  $('#rSrv').innerHTML=`<table><tr><td>켜진 지</td><td>${up}</td></tr><tr><td>메모리</td><td>${v.rssMB}MB / 512MB</td></tr><tr><td>저장 방식</td><td>${esc(v.storage)}</td></tr><tr><td>게임 용량</td><td>${v.gameMB}MB</td></tr><tr><td>채팅 메시지</td><td>${v.chatMsgs}개</td></tr><tr><td>저장 실패</td><td>${s.saveErr&&s.saveErr.errors?`<b style="color:#ffb74d">${s.saveErr.errors}번</b> <span class="muted">(자동으로 다시 시도해요 · 마지막 ${ago(s.saveErr.lastErrAt)})</span>`:'<span style="color:#81c784">없어요 👍</span>'}</td></tr></table>`;
   badges(s)}
 function badges(s){B=s;if(TABN==='menu')renderMenu();else renderSubs(TABN)}
 async function loadUsers(){$('#udCard').hidden=true;$('#ulistCard').hidden=false;USERS=await api('/admin/studio/users');$('#un').textContent='('+USERS.length+'명)';drawUsers()}

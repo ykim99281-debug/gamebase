@@ -43,12 +43,12 @@ async function loadState() {
   if (process.env.ADMIN_KEY) db.adminKey = process.env.ADMIN_KEY;
   save();
 }
-let t = null, saving = false, dirty = false;
+let t = null, saving = false, dirty = false; const saveStat = { errors: 0, lastErr: '', lastErrAt: 0, lastOkAt: 0 };
 async function flush() { // serialized so two saves never overlap
   if (saving) { dirty = true; return; }
   saving = true;
-  try { await pool.query('insert into gamebase_state (id, data) values (1, $1) on conflict (id) do update set data = excluded.data', [JSON.stringify(db)]); }
-  catch (e) { console.error('save failed:', e.message); }
+  try { await pool.query('insert into gamebase_state (id, data) values (1, $1) on conflict (id) do update set data = excluded.data', [JSON.stringify(db)]); saveStat.lastOkAt = Date.now(); }
+  catch (e) { console.error('save failed:', e.message); saveStat.errors++; saveStat.lastErr = String(e.message).slice(0, 120); saveStat.lastErrAt = Date.now(); setTimeout(() => save(), 3000); } // retry soon so a dropped connection doesn't lose changes
   finally { saving = false; if (dirty) { dirty = false; flush(); } }
 }
 const save = () => { clearTimeout(t); t = setTimeout(pool ? flush : () => fs.writeFile(DATA_FILE, JSON.stringify(db), () => {}), 200); };
@@ -194,7 +194,7 @@ async function serveGame(req, res, u, p) { // GET /g/<slug>/<path>
   let rel; try { rel = decodeURIComponent(p.slice(2).join('/')) || 'index.html'; } catch { rel = ''; }
   const f = g.files[rel];
   if (!f) { res.writeHead(404, { 'content-type': 'text/plain' }); return res.end('Not found'); }
-  if (rel === 'index.html' && !g.pending) { const pk = ipOf(req) + '|' + g.slug, now = Date.now(); if ((playSeen.get(pk) || 0) < now - 18e5) { playSeen.set(pk, now); g.plays = (g.plays || 0) + 1; { const dk = dayKey(), pd = g.pd = g.pd || {}; pd[dk] = (pd[dk] || 0) + 1; for (const k of Object.keys(pd)) if (k < dayKey(Date.now() - 7 * 864e5)) delete pd[k]; } incStat('plays'); save(); } if (playSeen.size > 5000) playSeen.clear(); } // one play per visitor per 30 min
+  if (rel === 'index.html' && !g.pending) { const pk = ipOf(req) + '|' + g.slug, now = Date.now(); if ((playSeen.get(pk) || 0) < now - 18e5) { playSeen.set(pk, now); g.plays = (g.plays || 0) + 1; if ([10, 50, 100, 500, 1000].includes(g.plays)) notify(g.owner, `🎉 "${g.name}" 게임이 ${g.plays}번 플레이됐어요!`); { const dk = dayKey(), pd = g.pd = g.pd || {}; pd[dk] = (pd[dk] || 0) + 1; for (const k of Object.keys(pd)) if (k < dayKey(Date.now() - 7 * 864e5)) delete pd[k]; } incStat('plays'); save(); } if (playSeen.size > 5000) playSeen.clear(); } // one play per visitor per 30 min
   const headers = { 'content-type': f.type, 'x-content-type-options': 'nosniff', 'access-control-allow-origin': '*', 'cache-control': 'no-cache',
     // Untrusted games run in an opaque origin (can't read the console's saved admin key). Only the admin's own games can be "trusted".
     ...(g.trusted ? {} : { 'content-security-policy': 'sandbox allow-scripts allow-forms allow-pointer-lock allow-modals' }) };
@@ -718,7 +718,7 @@ const server = http.createServer(async (req, res) => {
       reported: games.filter(g => (g.reports || []).length && !g.hidden).length, unread: users.reduce((n, u) => n + unread('admin', u.id), 0), online: [...rooms.values()].reduce((n, m) => n + m.size, 0),
       recentUsers: users.sort((a, z) => z.created - a.created).slice(0, 5).map(u => ({ name: u.name, created: u.created })),
       recentGames: [...games].sort((a, z) => z.created - a.created).slice(0, 5).map(gameInfo),
-      active1: users.filter(u => Date.now() - (u.last || 0) < 864e5).length, active7: users.filter(u => Date.now() - (u.last || 0) < 7 * 864e5).length, pending: games.filter(g => g.pending).length, requests: db.requests.filter(r => !r.done).length, ureports: db.ureports.filter(r => !r.done).length, likes: games.reduce((n, g) => n + (g.likes || []).length, 0), comments: Object.values(db.comments).reduce((n, l) => n + l.length, 0), flagged: Object.values(db.comments).reduce((n, l) => n + l.filter(c => (c.flags || []).length).length, 0), maintenance: db.settings.maintenance, reportedList: games.filter(g => (g.reports || []).length || g.hidden).length,
+      saveErr: { ...saveStat }, active1: users.filter(u => Date.now() - (u.last || 0) < 864e5).length, active7: users.filter(u => Date.now() - (u.last || 0) < 7 * 864e5).length, pending: games.filter(g => g.pending).length, requests: db.requests.filter(r => !r.done).length, ureports: db.ureports.filter(r => !r.done).length, likes: games.reduce((n, g) => n + (g.likes || []).length, 0), comments: Object.values(db.comments).reduce((n, l) => n + l.length, 0), flagged: Object.values(db.comments).reduce((n, l) => n + l.filter(c => (c.flags || []).length).length, 0), maintenance: db.settings.maintenance, reportedList: games.filter(g => (g.reports || []).length || g.hidden).length,
       topGames: [...games].sort((a, z) => (z.plays || 0) - (a.plays || 0)).filter(g => g.plays).slice(0, 5).map(gameInfo), plays: games.reduce((n, g) => n + (g.plays || 0), 0),
       server: { uptime: Math.round(process.uptime()), rssMB: Math.round(process.memoryUsage().rss / 1048576), storage: pool ? 'Postgres' : '파일(재시작하면 사라질 수 있어요)', gameMB: +(games.reduce((n, g) => n + gameSize(g), 0) / 1048576).toFixed(1), chatMsgs: Object.values(db.chat.msgs).reduce((n, l) => n + l.length, 0) } });
   }
