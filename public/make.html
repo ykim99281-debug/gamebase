@@ -19,6 +19,7 @@ table{width:100%;border-collapse:collapse}td{padding:8px 4px;border-bottom:1px s
 <input id="pw" type="password" placeholder="비밀번호 (6자 이상)" autocomplete="current-password">
 <input id="code" placeholder="🎟 초대 코드 (관리자에게 받은 코드)" hidden>
 <input id="nm" placeholder="닉네임 (처음 가입할 때만, 게임 목록에 보여요)">
+<label class="muted" id="agw" style="display:block;line-height:1.6;margin:6px 0"><input type="checkbox" id="ag1" style="width:auto;margin:0 6px 0 0"> <a href="/terms.html" target="_blank">이용약관</a>과 <a href="/privacy.html" target="_blank">개인정보 처리방침</a>을 읽고 동의해요 <span class="muted">(가입할 때)</span><br><input type="checkbox" id="ag2" style="width:auto;margin:6px 6px 0 0"> 만 14세 미만이면 <b>부모님(보호자)에게 허락</b>을 받았어요 <span class="muted">(가입할 때)</span></label>
 <button onclick="go('login')">로그인</button><button class="ghost" onclick="go('signup')">처음이에요 · 가입하기</button>
 <div id="amsg" class="muted"></div>
 <div class="rule muted">⚠️ 실제 이름·전화번호·주소·학교 같은 <b>개인정보는 넣지 마세요.</b> 닉네임과 가짜 이메일을 써요.</div></div>
@@ -41,7 +42,7 @@ const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&
 let tok=localStorage.getItem('studio_tok')||'';
 async function call(m,p,b){const r=await fetch('/api/studio'+p,{method:m,headers:{'content-type':'application/json',...(tok?{authorization:'Bearer '+tok}:{})},body:b&&JSON.stringify(b)});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'오류 '+r.status);return j}
 async function go(kind){
-  try{const b={email:$('#em').value.trim(),password:$('#pw').value};if(kind==='signup')b.code=$('#code').value.trim();if(kind==='signup')b.name=$('#nm').value.trim()||b.email.split('@')[0];
+  try{const b={email:$('#em').value.trim(),password:$('#pw').value};if(kind==='signup'){if(!$('#ag1').checked||!$('#ag2').checked){$('#amsg').textContent='❌ 가입하려면 두 칸(약관 동의, 보호자 허락)에 모두 체크해 주세요';return}b.agree=true}if(kind==='signup')b.code=$('#code').value.trim();if(kind==='signup')b.name=$('#nm').value.trim()||b.email.split('@')[0];
     const j=await call('POST','/auth/'+kind,b);tok=j.token;localStorage.setItem('studio_tok',tok);localStorage.setItem('studio_name',j.user.name);show()}
   catch(e){$('#amsg').textContent='❌ '+e.message}}
 async function nick(){try{const j=await call('POST','/name',{name:$('#nick').value});localStorage.setItem('studio_name',j.name);$('#who').textContent='· '+j.name;$('#nmsg').textContent='✅ 바뀌었어요';show()}catch(e){$('#nmsg').textContent='❌ '+e.message}}

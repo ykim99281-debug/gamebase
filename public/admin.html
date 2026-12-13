@@ -139,6 +139,12 @@ pre{background:#0b0e1a;padding:8px;border-radius:6px;overflow:auto;max-height:24
  <div class="card"><h3>📢 팝업 공지</h3><p class="muted">첫 화면을 열면 <b>가운데 창</b>으로 한 번 떠요 (사람마다 내용이 바뀔 때 한 번씩만). 비우고 저장하면 안 떠요.</p>
   <div class="row"><input id="setPopup" maxlength="200" placeholder="예: 이번 주말 게임 대회를 열어요! 🏆"><button onclick="savePopup()" style="flex:0 0 auto">저장</button></div><div id="pgMsg" class="muted" style="margin-top:6px"></div></div>
 </section>
+<!-- 약관 -->
+<section id="s-legal" hidden>
+ <div class="card"><h3>📜 이용약관 · 🔒 개인정보 처리방침</h3><p class="muted">모든 사람이 볼 수 있는 공개 페이지예요. 가입할 때 동의 칸에서 연결돼요. 내용을 바꾸려면 코드(<code>public/terms.html</code>, <code>public/privacy.html</code>)를 고치고 날짜도 바꿔요. 바꾸면 <b>팝업 공지</b>로 꼭 알려요.</p>
+  <div class="quick"><a class="btn" href="/terms.html" target="_blank" style="text-decoration:none">📜 이용약관 열기</a><a class="btn" href="/privacy.html" target="_blank" style="text-decoration:none">🔒 개인정보 처리방침 열기</a></div></div>
+ <div class="card"><h3>🛡 관리자로서 지킬 일</h3><ul style="margin:6px 0;padding-left:20px;line-height:1.7"><li>다른 사람의 이메일·채팅 내용은 <b>신고 처리나 안전 확인에만</b> 봐요. 함부로 퍼뜨리지 않아요.</li><li>백업 파일에는 비밀번호 정보가 들어 있으니 <b>아무에게도 주지 않아요.</b></li><li>친구가 "내 정보 지워 주세요"라고 하면 사용자 관리에서 <b>삭제</b>해 줘요 (탈퇴 버튼도 있어요).</li><li>만 14세 미만 친구의 보호자가 연락하면 정보를 알려 주거나 지워 줘요.</li><li>이 서비스는 <b>부모님과 함께</b> 운영해요. 어려운 일은 꼭 상의해요.</li></ul></div>
+</section>
 <!-- 메모장 -->
 <section id="s-memo" hidden>
  <div class="card"><h3>📝 관리자 메모장</h3><p class="muted">나만 보는 메모예요 (할 일, 아이디어, 기억할 것). 서버에 저장돼서 어느 폰에서든 보여요. <b>비밀번호·키는 쓰지 마세요!</b></p>
@@ -147,7 +153,7 @@ pre{background:#0b0e1a;padding:8px;border-radius:6px;overflow:auto;max-height:24
 <!-- 설명서 -->
 <section id="s-guide" hidden>
  <div class="card"><h3>📖 관리자 설명서</h3><p class="muted">각 칸이 무엇을 하는지 모아 놨어요. (처음이면 위에서부터 읽어 봐요)</p></div>
- <div class="card"><h3>📊 현황</h3><p><b>대시보드</b>: 가입·게임·접속 숫자, 인기 게임, 서버 상태. <b>활동 기록</b>: 누가 뭘 했는지 최근 300개.</p></div>
+ <div class="card"><h3>📊 현황</h3><p><b>통계</b>: 최근 2주 그래프. <b>대시보드</b>: 가입·게임·접속 숫자, 인기 게임, 서버 상태. <b>활동 기록</b>: 누가 뭘 했는지 최근 300개.</p></div>
  <div class="card"><h3>🕹 게임 관리</h3><p><b>게임</b>: 숨김/보이기 · ⭐추천 · ✏ 이름·설명·분류 고치기 · 삭제. <b>🕑 승인 대기</b>: 사이트 설정에서 승인제를 켜면 새 게임이 여기 모여요 (👀 미리보기 → 승인/거절). <b>🚩 신고</b>: 신고가 쌓이면(기본 3번) 자동으로 숨겨져요. 신고 이유(🐛 고장·😨 나쁜 내용·📋 베낌)도 같이 보여요. 게임 목록은 🔍 검색·필터·정렬이 되고, 📊 버튼으로 최근 7일 플레이 그래프를 보고 🎯 <b>오늘의 게임</b>으로 지정할 수 있어요. 확인하고 복구하거나 삭제해요.</p></div>
  <div class="card"><h3>👥 사용자 관리</h3><p>🚩 <b>사람 신고</b>: 친구가 채팅에서 신고한 사람이 마지막 대화와 함께 모여요. 🪪 <b>자세히</b>: 마지막 접속, 올린 게임, ⚠️ 경고(3번이면 자동 정지), 📝 메모, 🔇 채팅·댓글 금지. <b>정지</b>는 로그인과 올리기를 막고, <b>임시 비밀번호</b>는 비번을 잊은 친구에게 줘요 (로그인 후 바꾸라고 알려 주세요). <b>삭제</b>하면 그 사람의 게임과 채팅이 모두 사라져요. ✔ <b>인증 크리에이터</b>는 믿을 수 있는 친구에게 주면 이름 옆에 ✔가 떠요.</p></div>
  <div class="card"><h3>💬 채팅·공지</h3><p><b>채팅</b>: 모든 사람과의 1:1 대화, 빠른 답장, 📢 전체 공지(채팅으로 모두에게), 🎯 <b>일부에게만 공지</b>(게임 올린 사람·인증·최근 접속·2주 넘게 안 온 사람 등). <b>배너</b>: 첫 화면 맨 위 한 줄. <b>📢 팝업</b>: 첫 화면에 한 번 뜨는 창. <b>🎉 이벤트</b>: 끝나는 날 지나면 저절로 사라져요. <b>💬 댓글</b>: 이상한 댓글 지우기. 사용자가 🚩로 신고한 댓글(3번이면 자동 숨김)이 맨 위에 와요 — 괜찮으면 <b>복구</b>, 아니면 🗑.</p></div>
@@ -436,19 +442,15 @@ async function saveInvite(){const s=await api('/admin/settings',{method:'PUT',bo
 async function saveSet(){const s=await api('/admin/settings',{method:'PUT',body:JSON.stringify({signupOpen:$('#setSignup').checked,uploadOpen:$('#setUpload').checked,requireApproval:$('#setApproval').checked,commentsOpen:$('#setComments').checked})});$('#setMsg').textContent='✅ 저장했어요';setTimeout(()=>$('#setMsg').textContent='',2000)}
 const ago=t=>{const d=Date.now()-t,m=d/6e4;return m<1?'방금':m<60?Math.floor(m)+'분 전':m<1440?Math.floor(m/60)+'시간 전':Math.floor(m/1440)+'일 전'};
 const GROUPS=[
- {id:'status',ic:'📊',name:'현황',d:'접속·가입·인기 게임·기록',subs:[['dash','📊 대시보드'],['log','📜 활동 기록'],['memo','📝 메모장'],['guide','📖 설명서']]},
- {id:'games',ic:'🕹',name:'게임 관리',d:'승인·올리기·숨김·정보·신고',subs:[['games','🕹 게임'],['pend','🕑 승인 대기'],['req','🙋 요청'],['rep','🚩 신고']]},
- {id:'people',ic:'👥',name:'사용자 관리',d:'정지·임시 비밀번호·삭제',subs:[['users','👤 사용자'],['urep','🚩 사람 신고']]},
- {id:'talk',ic:'💬',name:'채팅·공지',d:'메시지·공지·배너·이벤트',subs:[['chat','💬 채팅'],['banner','📣 배너 공지'],['events','🎉 이벤트'],['cmts','💬 댓글']]},
+ {id:'status',ic:'📊',name:'현황',d:'대시보드·통계·기록·메모',subs:[['dash','📊 대시보드'],['stats','📈 통계'],['log','📜 활동 기록'],['memo','📝 메모장']]},
+ {id:'games',ic:'🕹',name:'게임',d:'승인·숨김·신고·랭킹·요청',subs:[['games','🕹 모든 게임'],['pend','🕑 승인 대기'],['rep','🚩 신고된 게임'],['req','🙋 만들어 달라는 요청'],['rank','🏆 랭킹']]},
+ {id:'people',ic:'👥',name:'사람',d:'사용자·사람 신고·검색',subs:[['users','👤 사용자'],['urep','🚩 사람 신고'],['search','🔎 검색']]},
+ {id:'talk',ic:'💬',name:'소통',d:'채팅·공지·이벤트·댓글·자동 메시지',subs:[['chat','💬 채팅·공지'],['banner','📣 배너·팝업'],['events','🎉 이벤트'],['cmts','💬 댓글'],['auto','💌 자동 메시지']]},
  {id:'site',ic:'⚙',name:'사이트 설정',d:'가입·점검·서버 한도',subs:[['site','⚙ 가입·올리기'],['maint','🔧 점검'],['limits','📈 서버 한도']]},
- {id:'rank',ic:'🏆',name:'랭킹 관리',d:'점수 확인·부정행위 삭제',subs:[['rank','🏆 랭킹']]},
- {id:'stats',ic:'📈',name:'통계',d:'14일 가입·게임·플레이',subs:[['stats','📈 통계']]},
- {id:'search',ic:'🔎',name:'검색',d:'사용자·게임·기록 찾기',subs:[['search','🔎 검색']]},
- {id:'sec',ic:'🛡',name:'보안',d:'금지어·IP 차단·로그인 풀기',subs:[['sec','🛡 보안']]},
- {id:'auto',ic:'💌',name:'자동 메시지',d:'환영 메시지·빠른 답장',subs:[['auto','💌 자동 메시지']]},
- {id:'clean',ic:'🧹',name:'정리 도구',d:'안 쓰는 계정·파일 청소',subs:[['clean','🧹 정리']]},
- {id:'dev',ic:'🗄',name:'데이터·백업',d:'프로젝트 DB·백업 파일',subs:[['data','🗄 데이터'],['backup','💾 백업·바로가기']]}];
-const SECTIONS=['menu','dash','log','games','rep','users','chat','banner','site','maint','limits','data','backup','rank','stats','search','sec','auto','clean','pend','events','cmts','memo','guide','req','urep'];
+ {id:'safe',ic:'🛡',name:'보안·정리',d:'금지어·IP 차단·청소',subs:[['sec','🛡 보안'],['clean','🧹 정리 도구']]},
+ {id:'dev',ic:'🗄',name:'데이터·백업',d:'프로젝트 DB·백업·CSV',subs:[['data','🗄 데이터'],['backup','💾 백업·바로가기']]},
+ {id:'help',ic:'📖',name:'도움말·약관',d:'관리자 설명서·이용약관·개인정보',subs:[['guide','📖 설명서'],['legal','📜 약관·방침']]}];
+const SECTIONS=['legal','menu','dash','log','games','rep','users','chat','banner','site','maint','limits','data','backup','rank','stats','search','sec','auto','clean','pend','events','cmts','memo','guide','req','urep'];
 let B={};
 const grpOf=k=>GROUPS.find(g=>g.subs.some(s=>s[0]===k));
 const gbadge=g=>g.id==='people'?(B.ureports||0):g.id==='games'?(B.reportedList||0)+(B.pending||0)+(B.requests||0):g.id==='talk'?(B.unread||0)+(B.flagged||0):g.id==='site'&&B.maintenance?'점검 중':0;

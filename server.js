@@ -792,7 +792,7 @@ const server = http.createServer(async (req, res) => {
         if (!email || !password || password.length < 6) return json(res, 400, { error: 'email and password(6+) required' });
         if (Object.values(P.users).some(x => x.email === email.toLowerCase())) return json(res, 409, { error: 'email taken' });
         const id = crypto.randomUUID(), salt = crypto.randomBytes(16).toString('hex');
-        const nu = { id, email: email.toLowerCase(), name: name || email.split('@')[0], salt, pw: await hash(password, salt), created: Date.now() };
+        const nu = { id, email: email.toLowerCase(), name: name || email.split('@')[0], salt, pw: await hash(password, salt), created: Date.now(), ...(P.id === 'studio' && b.agree ? { agreedAt: Date.now(), agreeVer: '2026-12-13' } : {}) };
         P.users[id] = nu; if (P.id === 'studio') { logEv('signup', nu.name + ' 가입'); incStat('signups'); if (db.settings.welcomeMsg) post('admin', id, db.settings.welcomeMsg); } else save();
         return json(res, 201, { token: issue(P, nu), user: { id, email: nu.email, name: nu.name } });
       }

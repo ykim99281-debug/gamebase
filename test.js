@@ -313,6 +313,10 @@ server.listen(0, async () => {
   await aj('PUT', '/settings', { cats: ['A', 'B'], pick: 'queued' }); const sit = (await sj('GET', '/site'))[1]; assert.deepEqual(sit.cats, ['A', 'B']); assert.equal(sit.pick, 'queued'); await aj('PUT', '/settings', { cats: [], pick: '' }); assert.equal((await sj('GET', '/site'))[1].cats.length, 6, 'default cats back');
   const an = await aj('POST', '/chat/announce', { text: '크리에이터 공지', target: 'creators' }); assert.equal(an[0], 201); assert.ok(an[1].sent >= 0); assert.equal((await aj('POST', '/chat/announce', { text: 'x', target: 'bad' }))[0], 400);
   assert.equal(typeof (await (await fetch(base + '/api/admin/stats', { headers: { 'x-admin-key': 'k' } })).json()).saveErr.errors, 'number', 'save error counter exposed');
+  for (const pg of ['/terms.html', '/privacy.html', '/legal.css']) assert.equal((await fetch(base + pg)).status, 200, pg + ' is served');
+  assert.ok((await (await fetch(base + '/privacy.html')).text()).includes('개인정보 처리방침'));
+  const ag = (await sj('POST', '/auth/signup', { email: 'ag@x.com', password: 'secret1', name: 'Agree', agree: true }))[1]; assert.ok(ag.token, 'signup with consent');
+  assert.ok((await aj('GET', '/studio/users')).length > 0);
   // admin panel: stats + user management
   const st = await (await fetch(base + '/api/admin/stats', { headers: { 'x-admin-key': 'k' } })).json();
   assert.ok(st.users >= 2 && st.games >= 1 && Array.isArray(st.recentUsers), 'dashboard stats');
