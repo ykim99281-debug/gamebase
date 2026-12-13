@@ -669,7 +669,7 @@ const server = http.createServer(async (req, res) => {
       logEv('admin', '설정을 바꿨어요'); save(); }
     return json(res, 200, db.settings);
   }
-  if (p[1] === 'admin' && ['boards', 'board', 'daily', 'search', 'cleanup', 'security'].includes(p[2])) {
+  if (p[1] === 'admin' && ['boards', 'board', 'daily', 'search', 'cleanup', 'security', 'seed'].includes(p[2])) {
     if (!admin) return json(res, 401, { error: 'admin key required' });
     const names = Object.fromEntries(Object.values(db.projects).map(x => [x.id, x.id === 'default' ? '기본 프로젝트' : x.id === 'studio' ? '만드는 사람들' : (Object.values(x.games || {})[0]?.name || x.name)]));
     if (p[2] === 'boards') return json(res, 200, Object.values(db.projects).flatMap(x => Object.entries(x.boards || {}).map(([name, bd]) => { const es = Object.values(bd.entries), top = es.sort((a, z) => bd.order === 'asc' ? a.score - z.score : z.score - a.score)[0];
@@ -687,6 +687,10 @@ const server = http.createServer(async (req, res) => {
       const log = db.log.filter(e => e.text.toLowerCase().includes(q)).slice(-10).reverse();
       const chat = []; for (const x of Object.values(db.projects.studio.users)) for (const m of thread('admin', x.id)) if (!m.bc && m.text && m.text.toLowerCase().includes(q)) chat.push({ uid: x.id, name: x.name, from: m.from, text: m.text.slice(0, 80), at: m.at });
       return json(res, 200, { users, games, log, chat: chat.sort((a, z) => z.at - a.at).slice(0, 10) });
+    }
+    if (p[2] === 'seed' && req.method === 'POST') { // restore bundled starter games that were deleted
+      const before = Object.keys(db.projects.default.games || {}).length; db.seeded = []; await seedGames();
+      return json(res, 200, { added: Object.keys(db.projects.default.games || {}).length - before });
     }
     if (p[2] === 'cleanup') {
       const studioUsers = Object.values(db.projects.studio.users), gamesAll = Object.values(db.projects).flatMap(x => Object.values(x.games || {}));

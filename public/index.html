@@ -51,7 +51,7 @@ html.big body{zoom:1.14}
 <div id="crBox" hidden><h2 class="t">🏆 인기 크리에이터 <span class="muted">(이름을 누르면 그 친구 게임만 봐요)</span></h2><div id="cr" class="chips"></div></div>
 <h2 class="t">🕹 모든 게임 <span class="muted" id="cnt"></span></h2>
 <div class="tools"><input id="q" placeholder="🔍 게임·만든 사람 찾기" oninput="PAGE=1;draw()"><select id="sort" onchange="PAGE=1;draw()"><option value="new">최신순</option><option value="hot">인기순 ▶</option><option value="like">좋아요순 ❤️</option></select><button class="ib" onclick="rnd()" title="아무 게임이나" style="flex:0 0 auto">🎲</button></div>
-<div id="cats" class="chips" style="margin-bottom:10px"></div>
+<div id="resume"></div><div id="cats" class="chips" style="margin-bottom:10px"></div>
 <div id="list" class="grid"><p class="muted">불러오는 중…</p></div>
 <div id="more" style="text-align:center;margin-top:12px"></div>
 </main>
@@ -116,11 +116,12 @@ function drawTop(){
   const cr=Object.values(by).sort((a,b)=>b.score-a.score).slice(0,6);$('crBox').hidden=cr.length<2;
   $('cr').innerHTML=cr.map((c,i)=>`<button class="btn sm rep" onclick="who('${esc(c.n)}')">${i===0?'👑 ':''}${esc(c.n)}${c.ver?' ✔':''} · ${c.games}게임</button>`).join('')}
 async function load(n=0){
-  try{const r=await fetch('/api/studio/games');if(!r.ok)throw 0;ALL=await r.json();draw()}
+  try{const r=await fetch('/api/studio/games');if(!r.ok)throw 0;ALL=await r.json();draw();resumeBtn()}
   catch(e){if(n<8){$('list').innerHTML='<p class="muted">😴 서버가 깨어나는 중이에요… 잠깐만 기다려요 ('+(n+1)+')</p>';setTimeout(()=>load(n+1),5000)}
     else $('list').innerHTML='<p class="muted">불러오지 못했어요. <a href="#" onclick="load();return false">다시 시도</a></p>'}}
 function who(n){if(!n)return;$('q').value=n;PAGE=1;draw();$('q').scrollIntoView({behavior:'smooth'})}
 function seen(s){const r=REC().filter(x=>x!==s);r.unshift(s);localStorage.recent=JSON.stringify(r.slice(0,12))}
+function resumeBtn(){const r=REC()[0],g=ALL.find(x=>x.slug===r);const e=$('resume');if(!e)return;e.innerHTML=g?`<a class="btn" style="display:block;text-align:center;margin-bottom:10px" href="/g/${esc(g.slug)}/">▶ 이어서 하기: ${esc(g.name)}</a>`:''}
 function rnd(){if(!ALL.length)return;const s=ALL[Math.floor(Math.random()*ALL.length)].slug;seen(s);location.href='/g/'+s+'/'}
 async function like(s){if(!TOK)return needLogin('좋아요');
   const r=await fetch('/api/studio/games/'+s+'/like',{method:'POST',headers:AH(),body:'{}'});if(!r.ok){toast('로그인이 풀렸어요. 다시 로그인해 주세요');return}

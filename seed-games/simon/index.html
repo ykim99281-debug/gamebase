@@ -1,0 +1,12 @@
+<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><style>body{margin:0;background:#101426;color:#fff;font:16px system-ui,sans-serif;text-align:center;user-select:none}button{font:inherit;color:#fff;border:0;border-radius:12px;background:#3f51b5;padding:12px 18px;margin:6px}</style></head><body>
+<h3>🧠 기억력 게임 <small>최고 <b id=b>0</b>단계</small></h3><div id=m style="height:28px">시작을 눌러요</div>
+<div id=g style="display:grid;grid-template-columns:repeat(2,120px);gap:12px;justify-content:center;margin:12px"></div><button onclick="start()">시작</button>
+<script>
+const C=['#e53935','#43a047','#1e88e5','#fdd835'];let seq=[],pos=0,lock=1,best=+localStorage.getItem('sim')||0;b.textContent=best;
+C.forEach((c,i)=>{const e=document.createElement('div');e.style.cssText='height:120px;border-radius:16px;opacity:.4;background:'+c;e.onpointerdown=()=>tap(i);g.appendChild(e)});
+const flash=i=>new Promise(r=>{const e=g.children[i];e.style.opacity=1;setTimeout(()=>{e.style.opacity=.4;setTimeout(r,150)},350)});
+async function show(){lock=1;m.textContent='👀 잘 봐요!';await new Promise(r=>setTimeout(r,500));for(const i of seq)await flash(i);m.textContent='👆 따라 눌러요!';pos=0;lock=0}
+function start(){seq=[Math.random()*4|0];show()}
+async function tap(i){if(lock)return;flash(i);if(i!=seq[pos]){lock=1;m.textContent='💥 틀렸어요! '+(seq.length-1)+'단계';if(seq.length-1>best){best=seq.length-1;localStorage.setItem('sim',best);b.textContent=best}return}
+pos++;if(pos==seq.length){seq.push(Math.random()*4|0);lock=1;setTimeout(show,700)}}
+</script></body></html>

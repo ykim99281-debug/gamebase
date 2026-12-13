@@ -258,6 +258,7 @@ pre{background:#0b0e1a;padding:8px;border-radius:6px;overflow:auto;max-height:24
 <!-- 정리 -->
 <section id="s-clean" hidden>
  <div class="card"><h3>🧹 정리 도구</h3><p class="muted">쓰지 않는 것을 지워서 서버를 가볍게 해요. 지우면 되돌릴 수 없어요.</p><div id="clBody"></div></div>
+ <div class="card"><h3>🎁 기본 게임 복구</h3><p class="muted">GameBase가 기본으로 넣어둔 게임(스네이크, 2048 등)을 지웠다면 다시 되살려요. 이미 있는 건 그대로예요.</p><button onclick="restoreSeed()">되살리기</button> <span id="seedM" class="muted"></span></div>
 </section>
 
 <!-- 데이터 -->
@@ -370,6 +371,7 @@ async function saveIps(){try{const s=await api('/admin/settings',{method:'PUT',b
 async function logoutAll(){if(!confirm('모든 사람을 로그아웃시킬까요? 다들 다시 로그인해야 해요.'))return;await api('/admin/security/logout-all',{method:'POST',body:'{}'});$('#secOutM').textContent='✅ 모두 로그아웃됐어요'}
 async function loadAuto(){const s=await api('/admin/settings');$('#autoWelcome').value=s.welcomeMsg||'';$('#autoQr').value=(s.quickReplies||[]).join('\n')}
 async function saveAuto(){const s=await api('/admin/settings',{method:'PUT',body:JSON.stringify({welcomeMsg:$('#autoWelcome').value,quickReplies:$('#autoQr').value})});QR=s.quickReplies||[];$('#autoM').textContent='✅ 저장했어요';setTimeout(()=>$('#autoM').textContent='',2500)}
+async function restoreSeed(){const r=await api('/admin/seed',{method:'POST',body:'{}'});$('#seedM').textContent='✅ '+r.added+'개 되살렸어요'}
 async function loadClean(){const c=await api('/admin/cleanup');
   const row=(ic,t,d,n,act,label)=>`<div style="display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid #2a2f50"><span style="font-size:24px">${ic}</span><div style="flex:1"><b>${t}</b><br><span class="muted">${d}</span></div><button class="red" ${n?'':'disabled style="opacity:.4"'} onclick="doClean('${act}','${t}')">${label}</button></div>`;
   $('#clBody').innerHTML=row('👤','안 쓰는 계정',`가입한 지 30일이 지났고 게임·친구·관리자 대화가 하나도 없는 계정 <b>${c.inactiveUsers}개</b>`,c.inactiveUsers,'inactive-users','정리')

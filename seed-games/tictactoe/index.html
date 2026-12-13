@@ -1,0 +1,15 @@
+<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><style>body{margin:0;background:#101426;color:#fff;font:16px system-ui,sans-serif;text-align:center;user-select:none}button{font:inherit;color:#fff;border:0;border-radius:12px;background:#3f51b5;padding:12px 18px;margin:6px}</style></head><body>
+<h3>⭕ 틱택토 (컴퓨터와 대결)</h3><div>승 <b id=w>0</b> · 무 <b id=d>0</b> · 패 <b id=l>0</b></div><div id=m style="height:28px;margin:8px"></div>
+<div id=g style="display:grid;grid-template-columns:repeat(3,90px);gap:8px;justify-content:center"></div><button onclick="init()">새 판</button>
+<script>
+const L=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];let B,over,st=JSON.parse(localStorage.ttt||'[0,0,0]');
+function sh(){w.textContent=st[0];d.textContent=st[1];l.textContent=st[2];localStorage.ttt=JSON.stringify(st)}
+const win=(b,p)=>L.some(r=>r.every(i=>b[i]==p));
+function init(){B=Array(9).fill('');over=0;m.textContent='당신은 ⭕ 이에요';g.textContent='';for(let i=0;i<9;i++){const c=document.createElement('div');c.style.cssText='height:90px;line-height:90px;font-size:44px;background:#1c2244;border-radius:12px';c.onclick=()=>play(i);g.appendChild(c)}sh()}
+function draw(){[...g.children].forEach((c,i)=>c.textContent=B[i]=='O'?'⭕':B[i]=='X'?'❌':'')}
+function end(r){over=1;m.textContent=r==0?'🎉 이겼어요!':r==1?'🤝 비겼어요':'😢 졌어요';st[r]++;sh()}
+function best(){const e=B.map((v,i)=>v?-1:i).filter(i=>i>=0);for(const p of ['X','O'])for(const i of e){B[i]=p;const ok=win(B,p);B[i]='';if(ok)return i}
+if(!B[4])return 4;return e[Math.random()*e.length|0]}
+function play(i){if(over||B[i])return;B[i]='O';draw();if(win(B,'O'))return end(0);if(B.every(v=>v))return end(1);B[best()]='X';draw();if(win(B,'X'))return end(2);if(B.every(v=>v))end(1)}
+init();
+</script></body></html>

@@ -1,0 +1,9 @@
+<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><style>body{margin:0;background:#101426;color:#fff;font:16px system-ui,sans-serif;text-align:center;user-select:none}button{font:inherit;color:#fff;border:0;border-radius:12px;background:#3f51b5;padding:12px 18px;margin:6px}</style></head><body>
+<h3>🎨 글자색 맞추기 <small>최고 <b id=b>0</b></small></h3><div>글자 <u>뜻</u>이 아니라 <b>색깔</b>을 눌러요!</div><div>점수 <b id=s>0</b> · 시간 <b id=t>30</b></div>
+<div id=word style="font-size:56px;font-weight:bold;margin:24px;height:70px">🎨</div><div id=bt></div><button onclick="start()">시작</button>
+<script>
+const N=['빨강','초록','파랑','노랑'],C=['#e53935','#43a047','#1e88e5','#fdd835'];let cur,sc=0,tm=0,run=0,iv,best=+localStorage.getItem('clw')||0;b.textContent=best;
+N.forEach((n,i)=>{const e=document.createElement('button');e.textContent=n;e.style.cssText+=';background:'+C[i]+';color:#000;width:42%';e.onpointerdown=()=>{if(!run)return;if(i==cur){sc++;s.textContent=sc}else{sc=Math.max(0,sc-1);s.textContent=sc}next()};bt.appendChild(e)});
+function next(){cur=Math.random()*4|0;const w=Math.random()*4|0;word.textContent=N[w];word.style.color=C[cur]}
+function start(){sc=0;tm=30;s.textContent=0;t.textContent=30;run=1;next();clearInterval(iv);iv=setInterval(()=>{t.textContent=--tm;if(tm<=0){run=0;clearInterval(iv);word.textContent='끝!';word.style.color='#fff';if(sc>best){best=sc;localStorage.setItem('clw',best);b.textContent=best}}},1000)}
+</script></body></html>
