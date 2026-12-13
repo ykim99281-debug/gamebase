@@ -14,7 +14,7 @@ const pool = DBURL ? new (require('pg').Pool)({ connectionString: DBURL, max: 3,
   ssl: /sslmode=disable|localhost|127\.0\.0\.1/.test(DBURL) ? false : { rejectUnauthorized: false } }) : null;
 // Neon drops idle connections: without this handler the whole process crashes on 'Connection terminated unexpectedly'
 if (pool) pool.on('error', e => console.error('pg pool error (ignored, pool reconnects):', e.message));
-process.on('unhandledRejection', e => console.error('unhandled rejection:', e && e.message || e));
+process.on('unhandledRejection', e => { console.error('unhandled rejection:', e && e.message || e); if (process.env.GB_STRICT) process.exit(1); }); // tests set GB_STRICT so failures are not swallowed
 function newProject(name, id) {
   id = id || crypto.randomBytes(4).toString('hex');
   return db.projects[id] = { id, name, apiKey: 'gb_' + crypto.randomBytes(12).toString('hex'), users: {}, docs: {}, boards: {}, rules: {}, files: {}, games: {} };
@@ -37,7 +37,7 @@ async function loadState() {
   if (!db.projects.default) newProject('default', 'default');
   if (!db.projects.studio) newProject('studio', 'studio'); // accounts of people who upload games
   db.settings = { signupOpen: true, uploadOpen: true, banner: '', maintenance: false, maintMsg: '', maxUserGames: 3, maxUserGameMB: 6, maxChatFileMB: 3, badWords: [], blockedIps: [], requireApproval: false, commentsOpen: true, reportLimit: 3, popup: '', adminNotes: '', inviteCode: '', cats: [], pick: '', welcomeMsg: '', quickReplies: [], msgPerMin: 20, uploadsPerHour: 10, ipRate: 300, ...(db.settings || {}) };
-  db.log = db.log || []; db.stats = db.stats || {}; db.events = db.events || []; db.comments = db.comments || {}; db.requests = db.requests || []; db.ureports = db.ureports || []; db.notifs = db.notifs || {};
+  db.log = db.log || []; db.stats = db.stats || {}; db.events = db.events || []; db.comments = db.comments || {}; db.requests = db.requests || []; db.ureports = db.ureports || []; db.staff = db.staff || []; db.audit = db.audit || []; db.notifs = db.notifs || {};
   db.chat = { codes: {}, friends: {}, reqs: [], msgs: {}, blocks: {}, read: {}, bc: [], ...(db.chat || {}) };
   db.chat.files = db.chat.files || {};
   if (process.env.ADMIN_KEY) db.adminKey = process.env.ADMIN_KEY;
@@ -258,6 +258,14 @@ async function adminGames(req, res, p, P) { // admin only: list / upload / delet
 }
 
 // ---------- chat: direct messages. Everyone is friends with the admin ('admin'); users befriend each other by friend code + accept ----------
+// Admin identities: the owner (ADMIN_KEY) and staff ("어드민") with their own keys. Staff can do everything except manage staff.
+const sha = s => crypto.createHash('sha256').update(String(s)).digest('hex');
+function adminOf(key) {
+  if (!key) return null;
+  if (key === db.adminKey) return { role: 'owner', name: '대표' };
+  const s = (db.staff || []).find(x => !x.off && x.hash === sha(key));
+  return s ? { role: 'staff', name: s.name, id: s.id } : null;
+}
 const SU = uid => db.projects.studio.users[uid];
 const tkey = (a, b) => [a, b].sort().join('|');
 const nameOf = id => id === 'admin' ? '관리자' : (SU(id)?.name || '?');
@@ -370,7 +378,7 @@ async function chat(req, res, p, user, ip) { // /api/studio/chat/...
   }
   json(res, 404, { error: 'not found' });
 }
-async function adminChat(req, res, p) { // /api/admin/chat/... (admin key)
+async function adminChat(req, res, p, by) { // /api/admin/chat/... (admin key)
   const big = p[3] === 't' && p[5] === 'file', b = req.method === 'GET' ? {} : await body(req, big ? Math.round(db.settings.maxChatFileMB * 1.4 * 1048576) + 1e5 : 4e4);
   if (!b) return json(res, 400, { error: 'invalid json' }); if (b.__tooBig) return json(res, 413, { error: big ? `파일은 ${db.settings.maxChatFileMB}MB까지 보낼 수 있어요` : 'too large' });
   if (p[3] === 'file' && p[4] && req.method === 'GET') return serveChatFile(res, p[4], 'admin');
@@ -381,7 +389,7 @@ async function adminChat(req, res, p) { // /api/admin/chat/... (admin key)
   }
   if (p[3] === 't' && p[4] && SU(p[4])) {
     if (req.method === 'GET') { markRead('admin', p[4]); return json(res, 200, { with: { id: p[4], name: nameOf(p[4]) }, messages: thread('admin', p[4]).filter(m => !m.bc).slice(-100) }); }
-    if (req.method === 'POST') { const text = clean(b.text, 1000); if (!text) return json(res, 400, { error: '내용을 써 주세요' }); post('admin', p[4], text); return json(res, 201, { ok: true }); }
+    if (req.method === 'POST') { const text = clean(b.text, 1000); if (!text) return json(res, 400, { error: '내용을 써 주세요' }); post('admin', p[4], text); if (by) { const l = db.chat.msgs[tkey('admin', p[4])]; l[l.length - 1].by = by; } return json(res, 201, { ok: true }); }
   }
   if (p[3] === 'broadcasts' && req.method === 'GET') return json(res, 200, [...db.chat.bc].reverse());
   if (p[3] === 'broadcast' && p[4] && req.method === 'DELETE') { db.chat.bc = db.chat.bc.filter(x => x.id !== p[4]); save(); return json(res, 200, { ok: true }); }
@@ -590,8 +598,8 @@ const server = http.createServer(async (req, res) => {
   const u = new URL(req.url, 'http://x'); const p = u.pathname.split('/').filter(Boolean);
   if (req.method === 'OPTIONS') { res.writeHead(204, { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type, x-api-key, x-admin-key', 'access-control-allow-methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS' }); return res.end(); }
   if (u.pathname === '/healthz') return json(res, 200, { ok: true });
-  if (db.settings.blockedIps.length && req.headers['x-admin-key'] !== db.adminKey && db.settings.blockedIps.includes(ipOf(req)) && u.pathname !== '/admin.html') { res.writeHead(403, { 'content-type': 'text/plain; charset=utf-8' }); return res.end('접속할 수 없어요'); }
-  if (db.settings.maintenance && !(u.pathname === '/admin.html' || u.pathname === '/gamebase.js' || p[1] === 'admin' || (p[1] === 'studio' && p[2] === 'site') || req.headers['x-admin-key'] === db.adminKey)) {
+  if (db.settings.blockedIps.length && !adminOf(req.headers['x-admin-key']) && db.settings.blockedIps.includes(ipOf(req)) && u.pathname !== '/admin.html') { res.writeHead(403, { 'content-type': 'text/plain; charset=utf-8' }); return res.end('접속할 수 없어요'); }
+  if (db.settings.maintenance && !(u.pathname === '/admin.html' || u.pathname === '/gamebase.js' || p[1] === 'admin' || (p[1] === 'studio' && p[2] === 'site') || adminOf(req.headers['x-admin-key']))) {
     const msg = db.settings.maintMsg || '더 좋은 사이트로 고치는 중이에요. 잠시 후에 다시 와 주세요!';
     if (p[0] === 'api') return json(res, 503, { error: '점검 중이에요: ' + msg, maintenance: true });
     res.writeHead(503, { 'content-type': 'text/html; charset=utf-8', 'retry-after': '600', 'cache-control': 'no-store' });
@@ -605,7 +613,29 @@ const server = http.createServer(async (req, res) => {
   }
   const ip = ipOf(req), authRoute = p[1] === 'auth' && req.method === 'POST';
   if (limited(ip + (authRoute ? ':auth' : ''), authRoute ? +process.env.AUTH_RATE_LIMIT || 120 : +process.env.RATE_LIMIT || db.settings.ipRate)) return json(res, 429, { error: 'rate limit exceeded' });
-  const admin = req.headers['x-admin-key'] === db.adminKey;
+  const actor = adminOf(req.headers['x-admin-key']), admin = !!actor;
+  if (actor && actor.role === 'staff') { // audit trail of what staff change (owner can read it)
+    const st = db.staff.find(x => x.id === actor.id); if (st && Date.now() - (st.last || 0) > 6e4) { st.last = Date.now(); save(); }
+    if (p[1] === 'admin' && (req.method !== 'GET' || /export|backup/.test(u.pathname))) { db.audit.push({ at: Date.now(), who: actor.name, m: req.method, path: u.pathname.slice(0, 120) }); if (db.audit.length > 500) db.audit.splice(0, db.audit.length - 500); save(); }
+  }
+  if (p[1] === 'admin' && p[2] === 'me') return admin ? json(res, 200, { role: actor.role, name: actor.name }) : json(res, 401, { error: 'admin key required' });
+  if (p[1] === 'admin' && (p[2] === 'staff' || p[2] === 'audit')) { // owner only: hiring staff
+    if (!admin) return json(res, 401, { error: 'admin key required' });
+    if (actor.role !== 'owner') return json(res, 403, { error: '대표 관리자만 할 수 있어요' });
+    if (p[2] === 'audit') return json(res, 200, [...db.audit].reverse().slice(0, 200));
+    if (req.method === 'GET' && !p[3]) return json(res, 200, db.staff.map(({ hash, ...s }) => s));
+    if (req.method === 'POST' && !p[3]) {
+      const b = await body(req, 1e3), name = clean(b && b.name, 12); if (!name) return json(res, 400, { error: '직원 이름을 써 주세요' });
+      if (db.staff.length >= 10) return json(res, 400, { error: '직원은 10명까지예요' }); if (db.staff.some(s => s.name === name)) return json(res, 409, { error: '같은 이름이 있어요' });
+      const key = 'gbs_' + crypto.randomBytes(12).toString('hex'), s = { id: crypto.randomBytes(4).toString('hex'), name, hash: sha(key), created: Date.now(), last: 0, off: false };
+      db.staff.push(s); logEv('admin', `직원 추가: ${name}`); save(); return json(res, 201, { id: s.id, name, key }); // the key is shown only once
+    }
+    const s = db.staff.find(x => x.id === p[3]); if (!s) return json(res, 404, { error: 'not found' });
+    if (req.method === 'DELETE') { db.staff.splice(db.staff.indexOf(s), 1); logEv('admin', `직원 삭제: ${s.name}`); save(); return json(res, 200, { ok: true }); }
+    if (req.method === 'POST' && p[4] === 'reset') { const key = 'gbs_' + crypto.randomBytes(12).toString('hex'); s.hash = sha(key); logEv('admin', `직원 열쇠 새로 만듦: ${s.name}`); save(); return json(res, 200, { key }); }
+    if (req.method === 'POST' && (p[4] === 'off' || p[4] === 'on')) { s.off = p[4] === 'off'; logEv('admin', `직원 ${s.off ? '일시 정지' : '다시 켬'}: ${s.name}`); save(); return json(res, 200, { off: s.off }); }
+    return json(res, 404, { error: 'not found' });
+  }
   let forced = null;
   if (p[1] === 'studio') {
     if (p[2] === 'auth') { if (p[3] === 'signup' && !db.settings.signupOpen) return json(res, 403, { error: '지금은 가입을 받지 않아요' }); p.splice(1, 1); forced = db.projects.studio; } // /api/studio/auth/* = normal auth, on the studio project
@@ -708,7 +738,7 @@ const server = http.createServer(async (req, res) => {
   if (p[1] === 'admin' && p[2] === 'log' && req.method === 'GET') return admin ? json(res, 200, [...db.log].reverse().slice(0, 150)) : json(res, 401, { error: 'admin key required' });
   if (p[1] === 'admin' && p[2] === 'backup' && req.method === 'GET') { // data backup (game files are not included; contains password hashes - keep it private)
     if (!admin) return json(res, 401, { error: 'admin key required' });
-    const { adminKey, secret, ...rest } = db; const out = JSON.stringify({ exportedAt: new Date().toISOString(), ...rest });
+    const { adminKey, secret, staff, audit, ...rest } = db; const out = JSON.stringify({ exportedAt: new Date().toISOString(), ...rest });
     res.writeHead(200, { 'content-type': 'application/json', 'content-disposition': 'attachment; filename="gamebase-backup.json"', 'content-length': Buffer.byteLength(out) }); return res.end(out);
   }
   if (p[1] === 'admin' && p[2] === 'stats' && req.method === 'GET') { // dashboard numbers
@@ -747,7 +777,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'DELETE' && p[4] && db.projects.studio.users[p[4]]) { await removeUser(p[4]); return json(res, 200, { ok: true }); }
     return json(res, 404, { error: 'not found' });
   }
-  if (p[1] === 'admin' && p[2] === 'chat') return admin ? adminChat(req, res, p).catch(e => { console.error(e); res.headersSent || json(res, 500, { error: 'server error' }); }) : json(res, 401, { error: 'admin key required' });
+  if (p[1] === 'admin' && p[2] === 'chat') return admin ? adminChat(req, res, p, actor.role === 'staff' ? actor.name : '').catch(e => { console.error(e); res.headersSent || json(res, 500, { error: 'server error' }); }) : json(res, 401, { error: 'admin key required' });
   if (p[1] === 'admin' && p[2] === 'allgames') { // every game on the server (admin only): list, hide/show, delete
     if (!admin) return json(res, 401, { error: 'admin key required' });
     const all = () => Object.values(db.projects).flatMap(P => Object.values(P.games || {}));
@@ -876,9 +906,9 @@ wss.on('connection', (ws, req) => {
   const u = new URL(req.url, 'http://x');
   const P = u.searchParams.get('apiKey') ? projectByKey(u.searchParams.get('apiKey')) : db.projects.default;
   if (!P) return ws.close(4401, 'invalid api key');
-  if (db.settings.maintenance && u.searchParams.get('adminKey') !== db.adminKey) return ws.close(4503, 'maintenance');
+  if (db.settings.maintenance && !adminOf(u.searchParams.get('adminKey'))) return ws.close(4503, 'maintenance');
   const user = verify(u.searchParams.get('token'), P);
-  const admin = u.searchParams.get('adminKey') === db.adminKey;
+  const admin = !!adminOf(u.searchParams.get('adminKey'));
   const conn = { id: user?.uid || 'guest-' + crypto.randomBytes(4).toString('hex'), name: user?.name || u.searchParams.get('name') || 'guest', state: {}, ws };
   const mySubs = new Set(); let room = null;
   const send = o => ws.readyState === 1 && ws.send(JSON.stringify(o));

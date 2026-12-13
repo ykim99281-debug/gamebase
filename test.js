@@ -1,6 +1,6 @@
 // End-to-end test: node test.js
 const assert = require('assert'), { WebSocket } = require('ws');
-process.env.DATA_FILE = '/tmp/gb-test.json'; process.env.ADMIN_KEY = 'k'; process.env.PORT = 0; process.env.UPLOAD_DIR = '/tmp/gb-uploads';
+process.env.DATA_FILE = '/tmp/gb-test.json'; process.env.ADMIN_KEY = 'k'; process.env.PORT = 0; process.env.UPLOAD_DIR = '/tmp/gb-uploads'; process.env.GB_STRICT = '1'; process.env.RATE_LIMIT = '100000';
 require('fs').rmSync(process.env.DATA_FILE, { force: true });
 const { server } = require('./server.js');
 server.listen(0, async () => {
@@ -317,6 +317,22 @@ server.listen(0, async () => {
   assert.ok((await (await fetch(base + '/privacy.html')).text()).includes('개인정보 처리방침'));
   const ag = (await sj('POST', '/auth/signup', { email: 'ag@x.com', password: 'secret1', name: 'Agree', agree: true }))[1]; assert.ok(ag.token, 'signup with consent');
   assert.ok((await aj('GET', '/studio/users')).length > 0);
+  // staff (어드민): everything except hiring staff
+  assert.equal((await aj('GET', '/me'))[1].role, 'owner');
+  const sf = (await aj('POST', '/staff', { name: '철수' }))[1]; assert.ok(sf.key.startsWith('gbs_'), 'staff key made');
+  const SH = { 'x-admin-key': sf.key, 'content-type': 'application/json' }, sa = async (m, p, b) => { const r = await fetch(base + '/api/admin' + p, { method: m, headers: SH, body: b && JSON.stringify(b) }); return [r.status, await r.json().catch(() => ({}))]; };
+  assert.equal((await sa('GET', '/me'))[1].role, 'staff'); assert.equal((await sa('GET', '/stats'))[0], 200, 'staff can use admin tools');
+  assert.equal((await sa('PUT', '/settings', { banner: '직원이 바꿈' }))[0], 200); assert.equal((await sa('GET', '/events'))[0], 200);
+  { const cu = Object.values(JSON.parse(require('fs').readFileSync(process.env.DATA_FILE, 'utf8')).projects.studio.users)[0]; if (cu) { await sa('POST', '/chat/t/' + cu.id, { text: '직원 답장' }); const th = (await sa('GET', '/chat/t/' + cu.id))[1].messages; assert.equal(th[th.length - 1].by, '철수', 'staff replies are attributed'); } }
+  assert.equal((await sa('GET', '/staff'))[0], 403, 'staff cannot list staff'); assert.equal((await sa('POST', '/staff', { name: '몰래' }))[0], 403, 'staff cannot hire staff'); assert.equal((await sa('DELETE', '/staff/' + sf.id))[0], 403); assert.equal((await sa('GET', '/audit'))[0], 403);
+  assert.ok(!JSON.stringify((await aj('GET', '/staff'))[1]).includes('hash'), 'hash never leaves server');
+  assert.ok((await aj('GET', '/audit'))[1].some(a => a.who === '철수' && a.m === 'PUT'), 'audit trail records staff changes');
+  assert.equal((await aj('POST', '/staff', { name: '철수' }))[0], 409);
+  await aj('POST', '/staff/' + sf.id + '/off'); assert.equal((await sa('GET', '/stats'))[0], 401, 'disabled staff locked out'); await aj('POST', '/staff/' + sf.id + '/on'); assert.equal((await sa('GET', '/stats'))[0], 200);
+  const nk = (await aj('POST', '/staff/' + sf.id + '/reset'))[1].key; assert.equal((await sa('GET', '/stats'))[0], 401, 'old key stops working'); assert.notEqual(nk, sf.key);
+  assert.equal((await fetch(base + '/api/admin/stats', { headers: { 'x-admin-key': 'wrong' } })).status, 401);
+  const bk2 = await (await fetch(base + '/api/admin/backup', { headers: { 'x-admin-key': 'k' } })).text(); assert.ok(!bk2.includes('"hash"') && !bk2.includes('"staff"'), 'backup excludes staff keys');
+  await aj('PUT', '/settings', { banner: '' }); assert.equal((await aj('DELETE', '/staff/' + sf.id))[0], 200);
   // admin panel: stats + user management
   const st = await (await fetch(base + '/api/admin/stats', { headers: { 'x-admin-key': 'k' } })).json();
   assert.ok(st.users >= 2 && st.games >= 1 && Array.isArray(st.recentUsers), 'dashboard stats');

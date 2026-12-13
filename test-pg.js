@@ -3,7 +3,7 @@ const assert = require('assert'), path = require('path');
 const { newDb } = require('pg-mem');
 const mem = newDb(); const adapter = mem.adapters.createPg();
 require.cache[require.resolve('pg')] = { id: 'pg', filename: 'pg', loaded: true, exports: adapter }; // server.js gets the fake pg
-process.env.DATABASE_URL = 'postgres://localhost/test'; process.env.ADMIN_KEY = 'k'; process.env.UPLOAD_DIR = '/tmp/gb-uploads-pg';
+process.env.GB_STRICT = '1'; process.env.DATABASE_URL = 'postgres://localhost/test'; process.env.ADMIN_KEY = 'k'; process.env.UPLOAD_DIR = '/tmp/gb-uploads-pg';
 
 async function boot() {
   delete require.cache[require.resolve('./server.js')]; // fresh process-like start; same "database"

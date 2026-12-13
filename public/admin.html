@@ -31,7 +31,7 @@ pre{background:#0b0e1a;padding:8px;border-radius:6px;overflow:auto;max-height:24
 @media(max-width:600px){main{padding:10px}.card{overflow-x:auto}}
 </style></head><body>
 <div class="top">
- <div class="bar"><a class="back" href="/">← 사이트로 돌아가기</a><span class="sp"></span><b>🛠 관리자 패널</b></div>
+ <div class="bar"><a class="back" href="/">← 사이트로 돌아가기</a><span class="sp"></span><b id="whoami">🛠 관리자 패널</b></div>
  <div id="nav" hidden>
   <div class="crumb"><button class="alt" onclick="tab('menu')">← 관리 메뉴</button><b id="gname"></b><span class="sp"></span><button class="alt" onclick="logout()">로그아웃</button></div>
   <div class="tabs" id="subtabs" hidden></div>
@@ -39,7 +39,7 @@ pre{background:#0b0e1a;padding:8px;border-radius:6px;overflow:auto;max-height:24
 </div>
 
 <div id="loginbox" class="login card"><h3>🔑 관리자 로그인</h3><p class="muted">Render에서 정한 <b>ADMIN_KEY</b> 비밀번호를 입력하세요.</p>
- <input id="key" type="password" placeholder="Admin Key" autocomplete="current-password" onkeydown="if(event.key==='Enter')connect()"><button onclick="connect()" style="width:100%">연결</button><p id="lmsg" class="muted"></p></div>
+ <input id="key" type="password" placeholder="관리자 열쇠 (직원은 받은 열쇠)" autocomplete="current-password" onkeydown="if(event.key==='Enter')connect()"><button onclick="connect()" style="width:100%">연결</button><p id="lmsg" class="muted"></p></div>
 
 <main id="panel" hidden>
 <!-- 관리 메뉴 (칸 모음) -->
@@ -139,6 +139,14 @@ pre{background:#0b0e1a;padding:8px;border-radius:6px;overflow:auto;max-height:24
  <div class="card"><h3>📢 팝업 공지</h3><p class="muted">첫 화면을 열면 <b>가운데 창</b>으로 한 번 떠요 (사람마다 내용이 바뀔 때 한 번씩만). 비우고 저장하면 안 떠요.</p>
   <div class="row"><input id="setPopup" maxlength="200" placeholder="예: 이번 주말 게임 대회를 열어요! 🏆"><button onclick="savePopup()" style="flex:0 0 auto">저장</button></div><div id="pgMsg" class="muted" style="margin-top:6px"></div></div>
 </section>
+<!-- 직원 -->
+<section id="s-staff" hidden>
+ <div class="card"><h3>👮 직원(어드민) 뽑기</h3><p class="muted">직원은 <b>대표(나)와 거의 똑같은 관리자 능력</b>(게임·사람·채팅·설정·백업 등)을 쓸 수 있어요. 딱 하나, <b>직원을 뽑거나 지우는 건 못 해요</b>. 직원마다 <b>자기 열쇠</b>가 있고, 직원이 한 일은 아래 <b>활동 기록</b>에 남아요.</p>
+  <div class="row"><input id="stName" maxlength="12" placeholder="직원 이름 (12자까지, 예: 민수)"><button onclick="addStaff()" style="flex:0 0 auto">뽑기</button></div><div id="stMsg"></div>
+  <div class="rule muted" style="margin-top:8px;background:#10142a;border-radius:8px;padding:8px">🔐 <b>열쇠는 만들 때 딱 한 번만</b> 보여요. 직접 만나서 알려 주고, 채팅·메신저로 보내지 않아요. 직원은 <code>/admin.html</code>에 그 열쇠를 넣으면 돼요. 잊어버리면 <b>열쇠 새로 만들기</b>를 눌러요. <b>믿을 수 있는 사람(부모님이 아는 사람)</b>만 뽑아요!</div></div>
+ <div class="card"><h3>👥 직원 목록 <span class="muted" id="stN"></span></h3><div id="stList"></div></div>
+ <div class="card"><h3>📜 직원 활동 기록 <span class="muted">(바꾼 일·내보내기만, 최근 200개)</span></h3><div id="auList"></div></div>
+</section>
 <!-- 약관 -->
 <section id="s-legal" hidden>
  <div class="card"><h3>📜 이용약관 · 🔒 개인정보 처리방침</h3><p class="muted">모든 사람이 볼 수 있는 공개 페이지예요. 가입할 때 동의 칸에서 연결돼요. 내용을 바꾸려면 코드(<code>public/terms.html</code>, <code>public/privacy.html</code>)를 고치고 날짜도 바꿔요. 바꾸면 <b>팝업 공지</b>로 꼭 알려요.</p>
@@ -160,6 +168,7 @@ pre{background:#0b0e1a;padding:8px;border-radius:6px;overflow:auto;max-height:24
  <div class="card"><h3>⚙️ 사이트 설정</h3><p><b>사이트</b>: 가입/올리기/댓글 열고 닫기, 승인제, 🎟 <b>초대 코드</b>(정하면 코드를 아는 사람만 가입), 🏷 <b>게임 분류 목록</b>(원하는 분류로 바꾸기). 대시보드의 🎛 <b>긴급 스위치</b>로 한 번에 바꿀 수도 있어요. <b>점검</b>: 켜면 관리자 말고 모두 막혀요 (끄는 걸 잊지 마요!). <b>한도</b>: 게임 수·크기·메시지 속도·신고 자동숨김 횟수.</p></div>
  <div class="card"><h3>🏆 랭킹·📈 통계·🔍 검색</h3><p><b>랭킹</b>: 게임 점수판 보기/지우기. <b>통계</b>: 최근 2주 가입·게임·플레이·메시지. <b>검색</b>: 사람·게임·메시지를 한 번에 찾아요.</p></div>
  <div class="card"><h3>🔒 보안 · 🤖 자동 메시지 · 🧹 정리 · 💾 백업</h3><p><b>보안</b>: 금지어, 접속 차단(IP), 모두 로그아웃(비밀 키 바꾸기). <b>자동 메시지</b>: 가입 환영 인사, 빠른 답장. <b>정리</b>: 오래된 것 청소. <b>데이터·백업</b>: 💾 백업 파일 받기, 📤 CSV(엑셀) 내보내기. 백업 파일엔 비밀번호 정보가 있으니 <b>아무에게도 주지 마세요</b>.</p></div>
+ <div class="card"><h3>👮 직원(어드민)</h3><p>대표(나)만 <b>사람 → 👮 직원</b>에서 직원을 뽑아요. 직원은 직원 뽑기·해고만 빼고 다 할 수 있고, 한 일은 활동 기록에 남아요. 직원에게 열쇠를 줄 땐 <b>직접 만나서</b> 알려 줘요. 직원이 그만두면 <b>해고</b>(또는 일시 정지)해요.</p></div>
  <div class="card"><h3>🛡 관리자 안전 수칙</h3><ul style="margin:6px 0;padding-left:20px"><li>관리자 키(ADMIN_KEY), DB 주소, Render 키는 <b>채팅·화면·사진에 절대 보이지 않게</b> 해요.</li><li>사용자의 진짜 이름·전화번호·주소가 올라오면 지우고 조심하라고 알려 줘요.</li><li>어려운 일(사람 신고, 위험한 내용)은 <b>부모님과 같이</b> 해결해요.</li><li>내 게임만 "믿는 게임(trusted)"으로 올려요. 남의 게임은 절대 안 돼요.</li></ul></div>
  <div class="card"><a class="btn" href="/help.html" target="_blank" style="display:block;text-align:center;text-decoration:none">📖 사용자용 설명지 열기</a></div>
 </section>
@@ -299,7 +308,7 @@ async function loadChat(){loadBc();const j=await api('/admin/chat/threads');$('#
 function drawQr(){$('#qrchips').innerHTML=QR.map((q,i)=>`<button class="alt" style="flex:0 0 auto;padding:6px 10px;font-size:13px" onclick="useQr(${i})">${esc(q.length>18?q.slice(0,18)+'…':q)}</button>`).join('')}
 function useQr(i){$('#creply').value=QR[i];$('#creply').focus()}
 async function openTh(id){api('/admin/settings').then(s=>{QR=s.quickReplies||[];drawQr()}).catch(()=>{});cth=id;$('#chview').hidden=true;$('#chthread').hidden=false;await drawTh();loadChat()}
-async function drawTh(){const j=await api('/admin/chat/t/'+cth);$('#cwho').textContent=j.with.name;$('#cmsgs').innerHTML=j.messages.map(m=>`<div style="max-width:85%;padding:7px 11px;border-radius:12px;word-break:break-word;background:${m.from==='admin'?'#3949ab':'#252b4d'};align-self:${m.from==='admin'?'flex-end':'flex-start'}">${m.file?afile(m.file):''}${m.text?esc(m.text):''}</div>`).join('')||'<p class="muted">없음</p>';loadAImgs();$('#cmsgs').scrollTop=1e9}
+async function drawTh(){const j=await api('/admin/chat/t/'+cth);$('#cwho').textContent=j.with.name;$('#cmsgs').innerHTML=j.messages.map(m=>`<div style="max-width:85%;padding:7px 11px;border-radius:12px;word-break:break-word;background:${m.from==='admin'?'#3949ab':'#252b4d'};align-self:${m.from==='admin'?'flex-end':'flex-start'}">${m.file?afile(m.file):''}${m.text?esc(m.text):''}${m.by?`<div class="muted" style="font-size:11px;text-align:right">👮 ${esc(m.by)}</div>`:''}</div>`).join('')||'<p class="muted">없음</p>';loadAImgs();$('#cmsgs').scrollTop=1e9}
 const AIMG={};
 const fsz=n=>n<1048576?Math.max(1,Math.round(n/1024))+'KB':(n/1048576).toFixed(1)+'MB';
 function afile(f){if(f.gone)return `<span class="muted">📎 ${esc(f.name)} (사라진 파일)</span><br>`;
@@ -403,6 +412,14 @@ async function addEvent(){try{await api('/admin/events',{method:'POST',body:JSON
 async function delEvent(id){if(confirm('이 이벤트를 지울까요?')){await api('/admin/events/'+id,{method:'DELETE'});loadEvents()}}
 async function exportCsv(k){try{const r=await fetch('/api/admin/export/'+k,{headers:{'x-admin-key':$('#key').value}});if(!r.ok)throw new Error(r.status);const b=await r.blob(),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='gamebase-'+k+'-'+new Date().toISOString().slice(0,10)+'.csv';a.click();$('#exM').textContent='✅ 받았어요'}catch(e){$('#exM').textContent='❌ 실패 '+e.message}}
 const URS={rude:'😠 못된 말',privacy:'🔒 개인 정보',scary:'😨 무서운 말',etc:'🤔 기타'};
+async function loadStaff(){const l=await api('/admin/staff');$('#stN').textContent='('+l.length+'명)';
+  $('#stList').innerHTML=l.length?'<table>'+l.map(s=>`<tr><td><b>${esc(s.name)}</b> ${s.off?'<b style="color:#ef5350">정지</b>':'<span style="color:#81c784">활동 중</span>'}<br><span class="muted">뽑힌 날 ${ago(s.created)} · 마지막 접속 ${s.last?ago(s.last):'아직 없어요'}</span></td><td style="white-space:nowrap"><button class="alt" onclick="stOff('${s.id}',${!s.off})">${s.off?'다시 켜기':'일시 정지'}</button> <button class="alt" onclick="stReset('${s.id}','${esc(s.name)}')">🔑 새 열쇠</button> <button class="red" onclick="stDel('${s.id}','${esc(s.name)}')">해고</button></td></tr>`).join('')+'</table>':'<span class="muted">아직 직원이 없어요</span>';
+  const a=await api('/admin/audit');$('#auList').innerHTML=a.length?'<table>'+a.map(x=>`<tr><td><b>${esc(x.who)}</b> <span class="muted">${x.m} ${esc(x.path.replace('/api/admin',''))}</span></td><td class="muted">${ago(x.at)}</td></tr>`).join('')+'</table>':'<span class="muted">아직 기록이 없어요</span>'}
+function showKey(name,key){$('#stMsg').innerHTML=`<div style="background:#1b3a2a;border-radius:10px;padding:12px;margin-top:8px"><b>✅ ${esc(name)}의 열쇠 (지금만 보여요!)</b><div style="font-family:monospace;font-size:17px;word-break:break-all;margin:6px 0;user-select:all">${esc(key)}</div><button onclick="navigator.clipboard.writeText('${esc(key)}').then(()=>this.textContent='복사했어요 ✅')">📋 복사</button></div>`}
+async function addStaff(){try{const r=await api('/admin/staff',{method:'POST',body:JSON.stringify({name:$('#stName').value})});$('#stName').value='';showKey(r.name,r.key);loadStaff()}catch(e){$('#stMsg').textContent='❌ '+e.message}}
+async function stReset(id,n){if(!confirm(n+'의 열쇠를 새로 만들까요? 예전 열쇠는 바로 못 쓰게 돼요.'))return;const r=await api('/admin/staff/'+id+'/reset',{method:'POST',body:'{}'});showKey(n,r.key)}
+async function stOff(id,off){await api('/admin/staff/'+id+'/'+(off?'off':'on'),{method:'POST',body:'{}'});loadStaff()}
+async function stDel(id,n){if(confirm(n+'을(를) 해고할까요? 열쇠가 바로 못 쓰게 돼요.')){await api('/admin/staff/'+id,{method:'DELETE'});loadStaff()}}
 async function loadUrep(){const l=await api('/admin/ureports');$('#urN').textContent='(안 한 것 '+l.filter(r=>!r.done).length+')';
   $('#urList').innerHTML=l.length?l.map(r=>`<div style="border-bottom:1px solid #2a2f50;padding:10px 0;${r.done?'opacity:.55':''}"><b>${esc(r.byName)}</b> → <b style="color:#ef9a9a">${esc(r.whoName)}</b> <span class="muted">${URS[r.reason]||r.reason} · ${ago(r.at)}</span>${r.done?' ✅':''}
    <div style="background:#10142a;border-radius:8px;padding:8px;margin:6px 0;font-size:13px">${r.snap.length?r.snap.map(m=>`<div><b>${esc(m.from)}</b>: ${esc(m.text)}</div>`).join(''):'<span class="muted">대화가 없어요</span>'}</div>
@@ -444,13 +461,13 @@ const ago=t=>{const d=Date.now()-t,m=d/6e4;return m<1?'방금':m<60?Math.floor(m
 const GROUPS=[
  {id:'status',ic:'📊',name:'현황',d:'대시보드·통계·기록·메모',subs:[['dash','📊 대시보드'],['stats','📈 통계'],['log','📜 활동 기록'],['memo','📝 메모장']]},
  {id:'games',ic:'🕹',name:'게임',d:'승인·숨김·신고·랭킹·요청',subs:[['games','🕹 모든 게임'],['pend','🕑 승인 대기'],['rep','🚩 신고된 게임'],['req','🙋 만들어 달라는 요청'],['rank','🏆 랭킹']]},
- {id:'people',ic:'👥',name:'사람',d:'사용자·사람 신고·검색',subs:[['users','👤 사용자'],['urep','🚩 사람 신고'],['search','🔎 검색']]},
+ {id:'people',ic:'👥',name:'사람',d:'사용자·사람 신고·검색',subs:[['users','👤 사용자'],['urep','🚩 사람 신고'],['search','🔎 검색'],['staff','👮 직원(어드민)']]},
  {id:'talk',ic:'💬',name:'소통',d:'채팅·공지·이벤트·댓글·자동 메시지',subs:[['chat','💬 채팅·공지'],['banner','📣 배너·팝업'],['events','🎉 이벤트'],['cmts','💬 댓글'],['auto','💌 자동 메시지']]},
  {id:'site',ic:'⚙',name:'사이트 설정',d:'가입·점검·서버 한도',subs:[['site','⚙ 가입·올리기'],['maint','🔧 점검'],['limits','📈 서버 한도']]},
  {id:'safe',ic:'🛡',name:'보안·정리',d:'금지어·IP 차단·청소',subs:[['sec','🛡 보안'],['clean','🧹 정리 도구']]},
  {id:'dev',ic:'🗄',name:'데이터·백업',d:'프로젝트 DB·백업·CSV',subs:[['data','🗄 데이터'],['backup','💾 백업·바로가기']]},
  {id:'help',ic:'📖',name:'도움말·약관',d:'관리자 설명서·이용약관·개인정보',subs:[['guide','📖 설명서'],['legal','📜 약관·방침']]}];
-const SECTIONS=['legal','menu','dash','log','games','rep','users','chat','banner','site','maint','limits','data','backup','rank','stats','search','sec','auto','clean','pend','events','cmts','memo','guide','req','urep'];
+const SECTIONS=['staff','legal','menu','dash','log','games','rep','users','chat','banner','site','maint','limits','data','backup','rank','stats','search','sec','auto','clean','pend','events','cmts','memo','guide','req','urep'];
 let B={};
 const grpOf=k=>GROUPS.find(g=>g.subs.some(s=>s[0]===k));
 const gbadge=g=>g.id==='people'?(B.ureports||0):g.id==='games'?(B.reportedList||0)+(B.pending||0)+(B.requests||0):g.id==='talk'?(B.unread||0)+(B.flagged||0):g.id==='site'&&B.maintenance?'점검 중':0;
@@ -468,10 +485,13 @@ function renderSubs(k){const g=grpOf(k);$('#gname').textContent=g.ic+' '+g.name;
   $('#subtabs').hidden=g.subs.length<2;$('#subtabs').innerHTML=g.subs.map(([id,label])=>`<button class="${id===k?'on':''}" onclick="tab('${id}')">${label}${id==='rep'&&B.reportedList?`<span class="bd">${B.reportedList}</span>`:''}${id==='pend'&&B.pending?`<span class="bd">${B.pending}</span>`:''}${id==='req'&&B.requests?`<span class="bd">${B.requests}</span>`:''}${id==='urep'&&B.ureports?`<span class="bd">${B.ureports}</span>`:''}</button>`).join('')}
 function tab(n){TABN=n;for(const k of SECTIONS)$('#s-'+k).hidden=k!==n;
   $('#nav').hidden=n==='menu';if(n==='menu'){renderMenu()}else renderSubs(n);
-  if(n==='dash')loadDash();if(n==='games'){loadGames();loadMod()}if(n==='chat')loadChat();if(n==='users')loadUsers();if(n==='data')loadData();if(n==='site'||n==='maint'||n==='limits'||n==='banner')loadSet();if(n==='rep')loadRep();if(n==='log')loadLog();if(n==='pend')loadPend();if(n==='events')loadEvents();if(n==='memo')loadMemo();if(n==='req')loadReq();if(n==='urep')loadUrep();if(n==='banner')loadPopup();if(n==='cmts')loadCmts();if(n==='rank')loadRank();if(n==='stats')loadStats();if(n==='search')$('#sq').focus();if(n==='sec')loadSec();if(n==='auto')loadAuto();if(n==='clean')loadClean()}
+  if(n==='dash')loadDash();if(n==='games'){loadGames();loadMod()}if(n==='chat')loadChat();if(n==='users')loadUsers();if(n==='data')loadData();if(n==='site'||n==='maint'||n==='limits'||n==='banner')loadSet();if(n==='rep')loadRep();if(n==='log')loadLog();if(n==='pend')loadPend();if(n==='events')loadEvents();if(n==='memo')loadMemo();if(n==='req')loadReq();if(n==='staff')loadStaff();if(n==='urep')loadUrep();if(n==='banner')loadPopup();if(n==='cmts')loadCmts();if(n==='rank')loadRank();if(n==='stats')loadStats();if(n==='search')$('#sq').focus();if(n==='sec')loadSec();if(n==='auto')loadAuto();if(n==='clean')loadClean()}
+let ROLE='owner';
+async function setRole(){try{const m=await api('/admin/me');ROLE=m.role;$('#whoami').textContent=m.role==='owner'?'👑 대표 관리자':'👮 '+m.name+' (직원)';
+  if(m.role!=='owner'){const g=GROUPS.find(x=>x.id==='people');g.subs=g.subs.filter(s=>s[0]!=='staff')}}catch(e){}}
 async function connect(){
   const k=$('#key').value.trim();if(!k)return;$('#lmsg').textContent='연결 중…';
-  try{const s0=await api('/admin/stats');localStorage.gk=k;connected=true;$('#loginbox').hidden=true;$('#panel').hidden=false;B=s0;tab('menu')}
+  try{const s0=await api('/admin/stats');localStorage.gk=k;connected=true;$('#loginbox').hidden=true;$('#panel').hidden=false;B=s0;await setRole();tab('menu')}
   catch(e){$('#lmsg').textContent='❌ '+(/admin key/.test(e.message)?'비밀번호가 맞지 않아요':e.message)}}
 function logout(){localStorage.removeItem('gk');location.reload()}
 const SW=[['signupOpen','👤 가입 받기','가입을 받는 중','가입을 막는 중'],['uploadOpen','🎮 게임 올리기','올리기 가능','올리기 막힘'],['commentsOpen','💬 댓글','댓글 가능','댓글 막힘'],['requireApproval','🕑 승인제','승인 후 공개','바로 공개'],['maintenance','🔧 점검 모드','점검 중!','정상 운영']];
