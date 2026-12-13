@@ -10,7 +10,7 @@ const PUB = path.join(__dirname, 'public');
 let db = { secret: crypto.randomBytes(32).toString('hex'), adminKey: crypto.randomBytes(12).toString('hex'), projects: {} };
 const UPLOADS = process.env.UPLOAD_DIR || path.join(__dirname, 'uploads');
 const DBURL = process.env.DATABASE_URL;
-const pool = DBURL ? new (require('pg').Pool)({ connectionString: DBURL, max: 3,
+const pool = DBURL ? new (require('pg').Pool)({ connectionString: DBURL, max: 3, connectionTimeoutMillis: 15000, query_timeout: 30000, idleTimeoutMillis: 10000, keepAlive: true,
   ssl: /sslmode=disable|localhost|127\.0\.0\.1/.test(DBURL) ? false : { rejectUnauthorized: false } }) : null;
 // Neon drops idle connections: without this handler the whole process crashes on 'Connection terminated unexpectedly'
 if (pool) pool.on('error', e => console.error('pg pool error (ignored, pool reconnects):', e.message));
@@ -52,7 +52,10 @@ async function flush() { // serialized so two saves never overlap
   finally { saving = false; if (dirty) { dirty = false; flush(); } }
 }
 const save = () => { clearTimeout(t); t = setTimeout(pool ? flush : () => fs.writeFile(DATA_FILE, JSON.stringify(db), () => {}), 200); };
-const ready = loadState();
+const ready = (async () => { // the database may be slow to wake: retry instead of hanging forever or crashing
+  for (let i = 0; ; i++) { try { return await loadState(); } catch (e) { console.error('loadState failed (attempt ' + (i + 1) + '):', e.message); if (i >= 40) throw e; await new Promise(r => setTimeout(r, 3000)); } }
+})();
+let booting = false; // true only when run as the real server, until the database state is loaded
 // Game files live outside the main JSON state (Postgres table, or files on disk) so many games don't bloat every save.
 const GAMES_DIR = process.env.GAMES_DIR || path.join(UPLOADS, '_games');
 const blobCache = new Map(); let cacheBytes = 0; // tiny LRU so popular games aren't re-read from the DB on every request
@@ -597,7 +600,8 @@ async function studio(req, res, p, admin, ip) {
 const server = http.createServer(async (req, res) => {
   const u = new URL(req.url, 'http://x'); const p = u.pathname.split('/').filter(Boolean);
   if (req.method === 'OPTIONS') { res.writeHead(204, { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type, x-api-key, x-admin-key', 'access-control-allow-methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS' }); return res.end(); }
-  if (u.pathname === '/healthz') return json(res, 200, { ok: true });
+  if (u.pathname === '/healthz') return json(res, 200, { ok: true, booting });
+  if (booting) { res.writeHead(503, { 'content-type': 'text/html; charset=utf-8', 'retry-after': '5' }); return res.end('<meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta http-equiv="refresh" content="5"><body style="font:18px system-ui;text-align:center;padding:40px;background:#0f1220;color:#eee">😴 서버가 깨어나는 중이에요…<br>잠깐만 기다리면 자동으로 열려요!'); }
   if (db.settings.blockedIps.length && !adminOf(req.headers['x-admin-key']) && db.settings.blockedIps.includes(ipOf(req)) && u.pathname !== '/admin.html') { res.writeHead(403, { 'content-type': 'text/plain; charset=utf-8' }); return res.end('접속할 수 없어요'); }
   if (db.settings.maintenance && !(u.pathname === '/admin.html' || u.pathname === '/gamebase.js' || p[1] === 'admin' || (p[1] === 'studio' && p[2] === 'site') || adminOf(req.headers['x-admin-key']))) {
     const msg = db.settings.maintMsg || '더 좋은 사이트로 고치는 중이에요. 잠시 후에 다시 와 주세요!';
@@ -940,10 +944,12 @@ wss.on('connection', (ws, req) => {
 });
 
 if (require.main === module) {
-  ready.then(() => server.listen(PORT, '0.0.0.0', () => {
-    console.log(`GameBase running on http://localhost:${PORT}`);
-    console.log('Admin key: ' + (process.env.ADMIN_KEY ? '(from ADMIN_KEY env)' : db.adminKey));
+  booting = true; // listen right away so the host's health check passes while the database wakes up
+  server.listen(PORT, '0.0.0.0', () => {
+    console.log(`GameBase listening on http://localhost:${PORT} (loading data...)`);
     console.log('Storage: ' + (pool ? 'Postgres (persistent)' : 'JSON file ' + DATA_FILE));
-  })).catch(e => { console.error('startup failed:', e.message); process.exit(1); });
+  });
+  ready.then(() => { booting = false; console.log('GameBase running — data loaded'); console.log('Admin key: ' + (process.env.ADMIN_KEY ? '(from ADMIN_KEY env)' : db.adminKey)); })
+    .catch(e => { console.error('startup failed:', e.message); process.exit(1); });
 }
 module.exports = { server, ready };
