@@ -259,6 +259,9 @@ pre{background:#0b0e1a;padding:8px;border-radius:6px;overflow:auto;max-height:24
 <section id="s-clean" hidden>
  <div class="card"><h3>🧹 정리 도구</h3><p class="muted">쓰지 않는 것을 지워서 서버를 가볍게 해요. 지우면 되돌릴 수 없어요.</p><div id="clBody"></div></div>
  <div class="card"><h3>🎁 기본 게임 복구</h3><p class="muted">GameBase가 기본으로 넣어둔 게임(스네이크, 2048 등)을 지웠다면 다시 되살려요. 이미 있는 건 그대로예요.</p><button onclick="restoreSeed()">되살리기</button> <span id="seedM" class="muted"></span></div>
+ <div class="card"><h3>🧰 게임 한꺼번에 처리</h3><p class="muted">여러 게임을 한 번에 바꿔요. 승인 대기 중인 게임은 건드리지 않아요.</p>
+  <div class="row"><select id="bkF"><option value="all">모든 게임</option><option value="nocat">카테고리 없는 게임</option></select><select id="bkA" onchange="$('#bkC').hidden=this.value!=='cat'"><option value="feature">⭐ 추천 켜기</option><option value="unfeature">추천 끄기</option><option value="hide">🙈 숨기기</option><option value="show">👀 다시 보이기</option><option value="cat">🏷 카테고리 정하기</option></select><select id="bkC" hidden></select></div>
+  <button onclick="bulkDo()">실행</button> <span id="bkM" class="muted"></span></div>
 </section>
 
 <!-- 데이터 -->
@@ -371,8 +374,10 @@ async function saveIps(){try{const s=await api('/admin/settings',{method:'PUT',b
 async function logoutAll(){if(!confirm('모든 사람을 로그아웃시킬까요? 다들 다시 로그인해야 해요.'))return;await api('/admin/security/logout-all',{method:'POST',body:'{}'});$('#secOutM').textContent='✅ 모두 로그아웃됐어요'}
 async function loadAuto(){const s=await api('/admin/settings');$('#autoWelcome').value=s.welcomeMsg||'';$('#autoQr').value=(s.quickReplies||[]).join('\n')}
 async function saveAuto(){const s=await api('/admin/settings',{method:'PUT',body:JSON.stringify({welcomeMsg:$('#autoWelcome').value,quickReplies:$('#autoQr').value})});QR=s.quickReplies||[];$('#autoM').textContent='✅ 저장했어요';setTimeout(()=>$('#autoM').textContent='',2500)}
+async function bulkDo(){const f=$('#bkF'),ac=$('#bkA');if(!confirm('「'+f.options[f.selectedIndex].text+'」을(를) 「'+ac.options[ac.selectedIndex].text+'」 할까요?'))return;try{const r=await api('/admin/bulk',{method:'POST',body:JSON.stringify({filter:f.value,action:ac.value,cat:$('#bkC').value})});$('#bkM').textContent='✅ '+r.changed+'개 바꿨어요';loadGames&&loadGames()}catch(e){$('#bkM').textContent='❌ '+e.message}}
+async function loadBulk(){const s=await fetch('/api/studio/site').then(r=>r.json());$('#bkC').innerHTML=(s.cats||[]).map(c=>`<option>${esc(c)}</option>`).join('');$('#bkF').innerHTML='<option value="all">모든 게임</option><option value="nocat">카테고리 없는 게임</option>'+(s.cats||[]).map(c=>`<option value="cat:${esc(c)}">${esc(c)} 게임</option>`).join('')}
 async function restoreSeed(){const r=await api('/admin/seed',{method:'POST',body:'{}'});$('#seedM').textContent='✅ '+r.added+'개 되살렸어요'}
-async function loadClean(){const c=await api('/admin/cleanup');
+async function loadClean(){loadBulk();const c=await api('/admin/cleanup');
   const row=(ic,t,d,n,act,label)=>`<div style="display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid #2a2f50"><span style="font-size:24px">${ic}</span><div style="flex:1"><b>${t}</b><br><span class="muted">${d}</span></div><button class="red" ${n?'':'disabled style="opacity:.4"'} onclick="doClean('${act}','${t}')">${label}</button></div>`;
   $('#clBody').innerHTML=row('👤','안 쓰는 계정',`가입한 지 30일이 지났고 게임·친구·관리자 대화가 하나도 없는 계정 <b>${c.inactiveUsers}개</b>`,c.inactiveUsers,'inactive-users','정리')
    +row('📎','채팅 파일',`지금 저장된 파일 <b>${c.chatFiles}개</b> (${c.chatFileMB}MB) · 2주가 지나면 알아서 지워져요`,c.chatFiles,'chat-files','모두 지움')

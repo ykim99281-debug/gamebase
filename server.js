@@ -669,7 +669,7 @@ const server = http.createServer(async (req, res) => {
       logEv('admin', '설정을 바꿨어요'); save(); }
     return json(res, 200, db.settings);
   }
-  if (p[1] === 'admin' && ['boards', 'board', 'daily', 'search', 'cleanup', 'security', 'seed'].includes(p[2])) {
+  if (p[1] === 'admin' && ['boards', 'board', 'daily', 'search', 'cleanup', 'security', 'seed', 'bulk'].includes(p[2])) {
     if (!admin) return json(res, 401, { error: 'admin key required' });
     const names = Object.fromEntries(Object.values(db.projects).map(x => [x.id, x.id === 'default' ? '기본 프로젝트' : x.id === 'studio' ? '만드는 사람들' : (Object.values(x.games || {})[0]?.name || x.name)]));
     if (p[2] === 'boards') return json(res, 200, Object.values(db.projects).flatMap(x => Object.entries(x.boards || {}).map(([name, bd]) => { const es = Object.values(bd.entries), top = es.sort((a, z) => bd.order === 'asc' ? a.score - z.score : z.score - a.score)[0];
@@ -687,6 +687,17 @@ const server = http.createServer(async (req, res) => {
       const log = db.log.filter(e => e.text.toLowerCase().includes(q)).slice(-10).reverse();
       const chat = []; for (const x of Object.values(db.projects.studio.users)) for (const m of thread('admin', x.id)) if (!m.bc && m.text && m.text.toLowerCase().includes(q)) chat.push({ uid: x.id, name: x.name, from: m.from, text: m.text.slice(0, 80), at: m.at });
       return json(res, 200, { users, games, log, chat: chat.sort((a, z) => z.at - a.at).slice(0, 10) });
+    }
+    if (p[2] === 'bulk' && req.method === 'POST') { // one action on many games: filter = all | nocat | cat:<name> | pending-free
+      const b = await body(req, 1e4); if (!b || b.__tooBig) return json(res, 400, { error: 'invalid json' });
+      const f = String(b.filter || 'all'), act = String(b.action || ''); if (!['hide', 'show', 'feature', 'unfeature', 'cat'].includes(act)) return json(res, 400, { error: '할 일을 골라요' });
+      if (act === 'cat' && !cats().includes(b.cat)) return json(res, 400, { error: '카테고리를 골라요' });
+      let n = 0;
+      for (const P2 of Object.values(db.projects)) for (const g of Object.values(P2.games || {})) {
+        if (g.pending) continue; if (f === 'nocat' ? g.cat : f.startsWith('cat:') ? g.cat !== f.slice(4) : f !== 'all') continue;
+        if (act === 'hide') g.hidden = true; else if (act === 'show') g.hidden = false; else if (act === 'feature') g.featured = true; else if (act === 'unfeature') g.featured = false; else g.cat = b.cat; n++;
+      }
+      logEv('admin', `게임 한꺼번에 처리(${act}) ${n}개`); save(); return json(res, 200, { changed: n });
     }
     if (p[2] === 'seed' && req.method === 'POST') { // restore bundled starter games that were deleted
       const before = Object.keys(db.projects.default.games || {}).length; db.seeded = []; await seedGames();

@@ -1,0 +1,32 @@
+<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><title>블록 퍼즐</title>
+<style>html,body{margin:0;height:100%;background:#0d1226;color:#fff;font:16px system-ui,sans-serif;text-align:center;touch-action:none;user-select:none;overflow:hidden}canvas{background:#161c3a;border-radius:10px;margin-top:4px}.b{font:inherit;color:#fff;border:0;border-radius:14px;background:#3f51b5;width:60px;height:56px;margin:4px;font-size:24px}#ov{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(13,18,38,.85)}</style></head><body>
+<div>점수 <b id=sc>0</b> · 줄 <b id=ln>0</b> · 레벨 <b id=lv>1</b> · 최고 <b id=bs>0</b></div><canvas id=c></canvas>
+<div><button class=b id=bl>◀</button><button class=b id=rt>⟳</button><button class=b id=br>▶</button><button class=b id=dn>▼</button><button class=b id=hd>⏬</button></div>
+<div id=ov><h1>🧩 블록 퍼즐</h1><p>◀ ▶ 이동 · ⟳ 돌리기 · ▼ 빨리 · ⏬ 바로 떨어뜨리기<br>화면을 스와이프해도 돼요<br>줄을 채우면 사라져요!</p><button class=b style="width:auto;padding:0 24px" onclick="start()">시작</button></div>
+<script>
+const cv=document.getElementById('c'),x=cv.getContext('2d'),COLS=10,ROWS=20;let S=Math.min(26,Math.floor((innerHeight-170)/ROWS));cv.width=COLS*S;cv.height=ROWS*S;
+let AC;function snd(f,d){try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();const o=AC.createOscillator(),g=AC.createGain();o.type='triangle';o.frequency.value=f;g.gain.value=.05;o.connect(g);g.connect(AC.destination);o.start();g.gain.exponentialRampToValueAtTime(.0001,AC.currentTime+d);o.stop(AC.currentTime+d)}catch(e){}}
+const SH=[[[1,1,1,1]],[[1,1],[1,1]],[[0,1,0],[1,1,1]],[[1,0,0],[1,1,1]],[[0,0,1],[1,1,1]],[[0,1,1],[1,1,0]],[[1,1,0],[0,1,1]]],CL=['#00bcd4','#fdd835','#ab47bc','#1e88e5','#fb8c00','#43a047','#e53935'];
+let G,cur,nxt,score,lines,lvl,run,tm,drop,best=+localStorage.getItem('blk')||0;bs.textContent=best;
+const rnd=()=>{const i=Math.random()*7|0;return{m:SH[i].map(r=>r.slice()),c:i+1,x:3,y:0}};
+const rot=m=>m[0].map((_,i)=>m.map(r=>r[i]).reverse());
+const ok=(p,m=p.m,px=p.x,py=p.y)=>m.every((r,j)=>r.every((v,i)=>!v||(px+i>=0&&px+i<COLS&&py+j<ROWS&&(py+j<0||!G[py+j][px+i]))));
+function start(){G=Array.from({length:ROWS},()=>Array(COLS).fill(0));score=lines=0;lvl=1;cur=rnd();nxt=rnd();run=1;drop=0;ov.style.display='none';upd();snd(500,.1)}
+function upd(){sc.textContent=score;ln.textContent=lines;lv.textContent=lvl}
+function lock(){cur.m.forEach((r,j)=>r.forEach((v,i)=>{if(v&&cur.y+j>=0)G[cur.y+j][cur.x+i]=cur.c}));let n=0;for(let j=ROWS-1;j>=0;j--)if(G[j].every(v=>v)){G.splice(j,1);G.unshift(Array(COLS).fill(0));n++;j++}
+ if(n){score+=[0,100,300,500,800][n]*lvl;lines+=n;lvl=1+Math.floor(lines/8);snd(800+n*100,.25)}else snd(200,.05);upd();cur=nxt;nxt=rnd();if(!ok(cur)){run=0;if(score>best){best=score;localStorage.setItem('blk',best);bs.textContent=best}ov.innerHTML='<h1>💥 게임 오버</h1><p>점수 '+score+' · '+lines+'줄</p><button class=b style="width:auto;padding:0 24px" onclick="start()">다시 하기</button>';ov.style.display='flex'}}
+function move(d){if(run&&ok(cur,cur.m,cur.x+d,cur.y))cur.x+=d}
+function turn(){if(!run)return;const m=rot(cur.m);for(const k of[0,-1,1,-2,2])if(ok(cur,m,cur.x+k,cur.y)){cur.m=m;cur.x+=k;snd(400,.03);return}}
+function down(){if(!run)return;if(ok(cur,cur.m,cur.x,cur.y+1))cur.y++;else lock()}
+function hard(){if(!run)return;while(ok(cur,cur.m,cur.x,cur.y+1))cur.y++;lock()}
+const B=(id,f)=>{const e=document.getElementById(id);e.onpointerdown=ev=>{ev.preventDefault();f()}};B('bl',()=>move(-1));B('br',()=>move(1));B('rt',turn);B('dn',down);B('hd',hard);
+addEventListener('keydown',e=>{({ArrowLeft:()=>move(-1),ArrowRight:()=>move(1),ArrowUp:turn,ArrowDown:down,' ':hard})[e.key]?.()});
+let sx,sy,st;cv.addEventListener('touchstart',e=>{sx=e.touches[0].clientX;sy=e.touches[0].clientY;st=Date.now()});
+cv.addEventListener('touchend',e=>{const dx=e.changedTouches[0].clientX-sx,dy=e.changedTouches[0].clientY-sy;if(Math.abs(dx)<12&&Math.abs(dy)<12)turn();else if(Math.abs(dx)>Math.abs(dy))move(dx>0?1:-1);else if(dy>0)hard()});
+function cell(i,j,c,a=1){x.globalAlpha=a;x.fillStyle=CL[c-1];x.fillRect(i*S+1,j*S+1,S-2,S-2);x.fillStyle='rgba(255,255,255,.25)';x.fillRect(i*S+1,j*S+1,S-2,4);x.globalAlpha=1}
+let last=0;function loop(t){requestAnimationFrame(loop);if(!G)return;if(run&&t-last>Math.max(80,700-lvl*60)){last=t;down()}
+x.clearRect(0,0,cv.width,cv.height);G.forEach((r,j)=>r.forEach((v,i)=>v&&cell(i,j,v)));
+if(run){let gy=cur.y;while(ok(cur,cur.m,cur.x,gy+1))gy++;cur.m.forEach((r,j)=>r.forEach((v,i)=>v&&cell(cur.x+i,gy+j,cur.c,.25)));cur.m.forEach((r,j)=>r.forEach((v,i)=>v&&cell(cur.x+i,cur.y+j,cur.c)));
+x.fillStyle='#fff';x.font='12px sans-serif';x.fillText('다음',4,14);nxt.m.forEach((r,j)=>r.forEach((v,i)=>{if(v){x.fillStyle=CL[nxt.c-1];x.fillRect(32+i*8,4+j*8,7,7)}}))}}
+requestAnimationFrame(loop);
+</script></body></html>

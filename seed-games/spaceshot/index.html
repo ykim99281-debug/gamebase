@@ -1,0 +1,37 @@
+<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><title>우주 슈터</title>
+<style>html,body{margin:0;height:100%;background:#050816;color:#fff;font:16px system-ui,sans-serif;overflow:hidden;touch-action:none;user-select:none}canvas{display:block;margin:0 auto;background:#050816}#ui{position:fixed;left:0;right:0;top:6px;text-align:center;pointer-events:none;text-shadow:0 0 6px #000}#ov{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(5,8,22,.78);text-align:center}button{font:inherit;color:#fff;border:0;border-radius:14px;background:#3f51b5;padding:14px 26px;margin:8px;font-size:20px}</style></head><body>
+<canvas id=c></canvas><div id=ui>점수 <b id=sc>0</b> · ❤️ <b id=hp>3</b> · 웨이브 <b id=wv>1</b> · 최고 <b id=bs>0</b></div>
+<div id=ov><h1>🚀 우주 슈터</h1><p>손가락으로 끌어서 움직여요<br>자동으로 발사해요!<br>🟦 파워업을 먹으면 총알이 늘어나요</p><button onclick="start()">시작</button></div>
+<script>
+const cv=document.getElementById('c'),x=cv.getContext('2d');let W,H;function rs(){W=cv.width=Math.min(innerWidth,480);H=cv.height=innerHeight}rs();addEventListener('resize',rs);
+let AC;function snd(f,d,t='square',v=.05){try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();const o=AC.createOscillator(),g=AC.createGain();o.type=t;o.frequency.value=f;g.gain.value=v;o.connect(g);g.connect(AC.destination);o.start();g.gain.exponentialRampToValueAtTime(.0001,AC.currentTime+d);o.stop(AC.currentTime+d)}catch(e){}}
+let best=+localStorage.getItem('ss')||0;bs.textContent=best;
+let P,B,E,EB,PA,PW,ST,run,score,wave,t,shake,spawnT,tx;
+function start(){ov.style.display='none';P={x:W/2,y:H-90,hp:3,lvl:1,inv:0,cd:0};tx=P.x;B=[];E=[];EB=[];PA=[];PW=[];ST=Array.from({length:50},()=>({x:Math.random()*W,y:Math.random()*H,s:Math.random()*2+.5}));score=0;wave=1;t=0;shake=0;spawnT=0;run=1;hp.textContent=3;sc.textContent=0;wv.textContent=1;snd(600,.2)}
+function boom(px,py,col,n=14){for(let i=0;i<n;i++){const a=Math.random()*6.28,s=Math.random()*4+1;PA.push({x:px,y:py,vx:Math.cos(a)*s,vy:Math.sin(a)*s,l:30+Math.random()*20,c:col})}}
+function mv(e){const r=cv.getBoundingClientRect(),p=e.touches?e.touches[0]:e;tx=p.clientX-r.left}addEventListener('pointermove',mv);addEventListener('pointerdown',mv);addEventListener('touchmove',mv,{passive:true});
+addEventListener('keydown',e=>{if(!P)return;if(e.key=='ArrowLeft')tx-=40;if(e.key=='ArrowRight')tx+=40});
+function spawn(){const k=Math.random(),big=wave>2&&k<.2,ztype=wave>1&&k>.75;E.push({x:30+Math.random()*(W-60),y:-30,vx:(Math.random()-.5)*(1+wave*.2),vy:1+wave*.18+Math.random(),hp:big?5:ztype?2:1,r:big?24:16,t:big?2:ztype?1:0,sh:80+Math.random()*80})}
+function die(){run=0;if(score>best){best=score;localStorage.setItem('ss',best);bs.textContent=best}ov.innerHTML='<h1>💥 게임 오버</h1><p>점수 '+score+'<br>웨이브 '+wave+'</p><button onclick="start()">다시 하기</button>';ov.style.display='flex';snd(120,.6,'sawtooth',.08)}
+function loop(){requestAnimationFrame(loop);if(!P)return;x.save();x.clearRect(0,0,W,H);if(shake>0){x.translate((Math.random()-.5)*shake,(Math.random()-.5)*shake);shake-=.8}
+ST.forEach(s=>{s.y+=s.s;if(s.y>H){s.y=0;s.x=Math.random()*W}x.fillStyle='rgba(255,255,255,'+(.3+s.s/4)+')';x.fillRect(s.x,s.y,s.s,s.s)});
+if(run){t++;P.x+=(Math.max(20,Math.min(W-20,tx))-P.x)*.25;P.cd--;P.inv--;
+ if(P.cd<=0){P.cd=Math.max(7,13-P.lvl);const n=Math.min(P.lvl,5);for(let i=0;i<n;i++)B.push({x:P.x+(i-(n-1)/2)*12,y:P.y-16,vx:(i-(n-1)/2)*.6,vy:-9});snd(900,.05,'square',.02)}
+ spawnT--;if(spawnT<=0){spawn();spawnT=Math.max(14,50-wave*4)}
+ if(t%900==0){wave++;wv.textContent=wave;snd(300,.4,'triangle',.08)}
+ B.forEach(b=>{b.x+=b.vx;b.y+=b.vy});B=B.filter(b=>b.y>-20);
+ E.forEach(e=>{e.x+=e.vx;e.y+=e.vy;if(e.x<e.r||e.x>W-e.r)e.vx*=-1;e.sh--;if(e.t&&e.sh<=0&&e.y>0&&e.y<H*.6){e.sh=90;const a=Math.atan2(P.y-e.y,P.x-e.x);EB.push({x:e.x,y:e.y,vx:Math.cos(a)*3.2,vy:Math.sin(a)*3.2})}
+  B.forEach(b=>{if(!b.d&&Math.hypot(b.x-e.x,b.y-e.y)<e.r+4){b.d=1;e.hp--;boom(b.x,b.y,'#ffeb3b',3);if(e.hp<=0&&!e.dead){e.dead=1;score+=10+e.t*15;sc.textContent=score;boom(e.x,e.y,e.t==2?'#ff7043':'#ff5252',e.t==2?30:16);shake=e.t==2?12:5;snd(180,.2,'sawtooth',.05);if(Math.random()<.18)PW.push({x:e.x,y:e.y})}}});
+  if(P.inv<=0&&Math.hypot(P.x-e.x,P.y-e.y)<e.r+12){e.dead=1;hit()}});
+ B=B.filter(b=>!b.d);E=E.filter(e=>!e.dead&&e.y<H+40);
+ EB.forEach(b=>{b.x+=b.vx;b.y+=b.vy;if(P.inv<=0&&Math.hypot(P.x-b.x,P.y-b.y)<14){b.d=1;hit()}});EB=EB.filter(b=>!b.d&&b.y<H+20&&b.y>-20&&b.x>-20&&b.x<W+20);
+ PW.forEach(p=>{p.y+=2;if(Math.hypot(P.x-p.x,P.y-p.y)<24){p.d=1;if(P.lvl<5)P.lvl++;else{P.hp=Math.min(5,P.hp+1);hp.textContent=P.hp}snd(1200,.2,'sine',.06)}});PW=PW.filter(p=>!p.d&&p.y<H+20)}
+function hit(){P.hp--;hp.textContent=P.hp;P.inv=90;P.lvl=Math.max(1,P.lvl-1);shake=14;boom(P.x,P.y,'#4fc3f7',20);snd(100,.3,'sawtooth',.08);if(P.hp<=0){boom(P.x,P.y,'#fff',40);die()}}
+PA.forEach(p=>{p.x+=p.vx;p.y+=p.vy;p.l--;x.globalAlpha=Math.max(0,p.l/40);x.fillStyle=p.c;x.fillRect(p.x,p.y,3,3)});x.globalAlpha=1;PA=PA.filter(p=>p.l>0);
+x.fillStyle='#ffeb3b';B.forEach(b=>x.fillRect(b.x-2,b.y-8,4,12));x.fillStyle='#ff80ab';EB.forEach(b=>{x.beginPath();x.arc(b.x,b.y,5,0,6.28);x.fill()});
+E.forEach(e=>{x.fillStyle=e.t==2?'#ff7043':e.t==1?'#ab47bc':'#66bb6a';x.beginPath();x.arc(e.x,e.y,e.r,0,6.28);x.fill();x.fillStyle='#000';x.fillRect(e.x-e.r/2,e.y-3,4,6);x.fillRect(e.x+e.r/2-4,e.y-3,4,6)});
+PW.forEach(p=>{x.fillStyle='#29b6f6';x.fillRect(p.x-10,p.y-10,20,20);x.fillStyle='#fff';x.fillText('+',p.x-4,p.y+5)});
+if(run&&(P.inv<=0||t%6<3)){x.fillStyle='#4fc3f7';x.beginPath();x.moveTo(P.x,P.y-20);x.lineTo(P.x+16,P.y+14);x.lineTo(P.x,P.y+6);x.lineTo(P.x-16,P.y+14);x.fill();x.fillStyle='#ff9800';x.fillRect(P.x-3,P.y+8,6,6+Math.random()*6)}
+x.restore()}
+loop();
+</script></body></html>
