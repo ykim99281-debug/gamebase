@@ -1,0 +1,16 @@
+<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><style>body{margin:0;background:#101426;color:#fff;font:16px system-ui,sans-serif;text-align:center;touch-action:none;user-select:none}button{font:inherit;color:#fff;border:0;border-radius:12px;background:#3f51b5;padding:10px 18px;margin:6px}canvas{background:#1c2244;border-radius:12px;max-width:96vw}</style></head><body>
+<h3>🐍 스네이크 <small>최고 <b id=b>0</b></small></h3><div>점수 <b id=s>0</b></div><canvas id=c width=320 height=320></canvas><div>화면을 쓸어넘겨서(스와이프) 방향 바꿔요</div><button onclick="start()">시작 / 다시</button>
+<script>
+const c=document.getElementById('c'),x=c.getContext('2d'),N=16,Z=20;let sn,d,nd,f,sc,run,t;
+let best=+localStorage.getItem('snk')||0;b.textContent=best;
+function start(){sn=[[8,8],[7,8],[6,8]];d=nd=[1,0];sc=0;s.textContent=0;put();run=1;clearInterval(t);t=setInterval(step,130)}
+function put(){do f=[Math.random()*N|0,Math.random()*N|0];while(sn.some(p=>p[0]==f[0]&&p[1]==f[1]))}
+function step(){d=nd;const h=[sn[0][0]+d[0],sn[0][1]+d[1]];if(h[0]<0||h[1]<0||h[0]>=N||h[1]>=N||sn.some(p=>p[0]==h[0]&&p[1]==h[1])){run=0;clearInterval(t);if(sc>best){best=sc;localStorage.setItem('snk',best);b.textContent=best}draw('💀 끝!');return}
+sn.unshift(h);if(h[0]==f[0]&&h[1]==f[1]){sc++;s.textContent=sc;put()}else sn.pop();draw()}
+function draw(m){x.clearRect(0,0,320,320);x.fillStyle='#ff5252';x.fillRect(f[0]*Z+2,f[1]*Z+2,Z-4,Z-4);sn.forEach((p,i)=>{x.fillStyle=i?'#66bb6a':'#c6ff00';x.fillRect(p[0]*Z+1,p[1]*Z+1,Z-2,Z-2)});if(m){x.fillStyle='#fff';x.font='32px sans-serif';x.fillText(m,100,170)}}
+function dir(a,b2){if(a&&d[0]==0)nd=[a,0];if(b2&&d[1]==0)nd=[0,b2]}
+addEventListener('keydown',e=>{({ArrowLeft:()=>dir(-1,0),ArrowRight:()=>dir(1,0),ArrowUp:()=>dir(0,-1),ArrowDown:()=>dir(0,1)})[e.key]?.()});
+let sx,sy;addEventListener('touchstart',e=>{sx=e.touches[0].clientX;sy=e.touches[0].clientY});
+addEventListener('touchend',e=>{const dx=e.changedTouches[0].clientX-sx,dy=e.changedTouches[0].clientY-sy;if(Math.abs(dx)<20&&Math.abs(dy)<20)return;Math.abs(dx)>Math.abs(dy)?dir(dx>0?1:-1,0):dir(0,dy>0?1:-1)});
+sn=[[8,8]];f=[12,8];draw('시작을 눌러요');
+</script></body></html>

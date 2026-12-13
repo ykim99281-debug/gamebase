@@ -52,6 +52,15 @@ async function flush() { // serialized so two saves never overlap
   finally { saving = false; if (dirty) { dirty = false; flush(); } }
 }
 const save = () => { clearTimeout(t); t = setTimeout(pool ? flush : () => fs.writeFile(DATA_FILE, JSON.stringify(db), () => {}), 200); };
+async function seedGames() { // bundled starter games: added once; deleting one in admin keeps it deleted
+  const dir = path.join(__dirname, 'seed-games'); let meta; try { meta = JSON.parse(fs.readFileSync(path.join(dir, 'meta.json'), 'utf8')); } catch { return; }
+  db.seeded = db.seeded || []; const P = db.projects.default;
+  for (const [slug, m] of Object.entries(meta)) {
+    if (db.seeded.includes(slug)) continue; db.seeded.push(slug); if (findGame(slug)[0]) continue;
+    const buf = fs.readFileSync(path.join(dir, slug, 'index.html'));
+    await storeGame(P, slug, m.name, { files: { 'index.html': { type: GAME_TYPES['.html'], buf } }, total: buf.length }, { trusted: false, listed: true, owner: 'admin', ownerName: 'GameBase', desc: m.desc, cat: m.cat });
+  }
+}
 const ready = (async () => { // the database may be slow to wake: retry instead of hanging forever or crashing
   for (let i = 0; ; i++) { try { return await loadState(); } catch (e) { console.error('loadState failed (attempt ' + (i + 1) + '):', e.message); if (i >= 40) throw e; await new Promise(r => setTimeout(r, 3000)); } }
 })();
@@ -243,7 +252,7 @@ async function dropGame(slug) {
   await blobDel(slug); save(); return true;
 }
 const days7 = g => Array.from({ length: 7 }, (_, i) => (g.pd || {})[dayKey(Date.now() - (6 - i) * 864e5)] || 0);
-const gameInfo = g => ({ slug: g.slug, name: g.name, by: g.ownerName || null, created: g.created, size: gameSize(g), plays: g.plays || 0, featured: !!g.featured, desc: g.desc || '', cat: g.cat || '', pending: !!g.pending, av: (g.owner && db.projects.studio.users[g.owner]?.avatar) || '', uid: g.owner || '', wk: Object.entries(g.pd || {}).reduce((n, [k, v]) => k >= dayKey(Date.now() - 7 * 864e5) ? n + v : n, 0), ver: !!(g.owner && db.projects.studio.users[g.owner]?.verified), likes: (g.likes || []).length, comments: (db.comments[g.slug] || []).length });
+const gameInfo = g => ({ slug: g.slug, name: g.name, by: g.ownerName || null, created: g.created, size: gameSize(g), plays: g.plays || 0, featured: !!g.featured, desc: g.desc || '', cat: g.cat || '', pending: !!g.pending, av: (g.owner && db.projects.studio.users[g.owner]?.avatar) || '', uid: g.owner && g.owner !== 'admin' ? g.owner : '', wk: Object.entries(g.pd || {}).reduce((n, [k, v]) => k >= dayKey(Date.now() - 7 * 864e5) ? n + v : n, 0), ver: !!(g.owner && db.projects.studio.users[g.owner]?.verified), likes: (g.likes || []).length, comments: (db.comments[g.slug] || []).length });
 async function adminGames(req, res, p, P) { // admin only: list / upload / delete (own, trusted-capable games)
   const slug = p[3];
   if (req.method === 'GET') return json(res, 200, Object.values(P.games || {}).map(g => ({ ...gameInfo(g), files: Object.keys(g.files).length, trusted: !!g.trusted, listed: !!g.listed })));
@@ -949,7 +958,7 @@ if (require.main === module) {
     console.log(`GameBase listening on http://localhost:${PORT} (loading data...)`);
     console.log('Storage: ' + (pool ? 'Postgres (persistent)' : 'JSON file ' + DATA_FILE));
   });
-  ready.then(() => { booting = false; console.log('GameBase running — data loaded'); console.log('Admin key: ' + (process.env.ADMIN_KEY ? '(from ADMIN_KEY env)' : db.adminKey)); })
+  ready.then(() => seedGames().catch(e => console.error('seed failed:', e.message))).then(() => { booting = false; console.log('GameBase running — data loaded'); console.log('Admin key: ' + (process.env.ADMIN_KEY ? '(from ADMIN_KEY env)' : db.adminKey)); })
     .catch(e => { console.error('startup failed:', e.message); process.exit(1); });
 }
 module.exports = { server, ready };

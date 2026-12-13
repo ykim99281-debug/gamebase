@@ -1,0 +1,19 @@
+<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><style>body{margin:0;background:#101426;color:#fff;font:16px system-ui,sans-serif;text-align:center;touch-action:none;user-select:none}button{font:inherit;color:#fff;border:0;border-radius:12px;background:#3f51b5;padding:10px 18px;margin:6px}canvas{background:#1c2244;border-radius:12px;max-width:96vw}</style></head><body>
+<h3>🔢 2048 <small>최고 <b id=b>0</b></small></h3><div>점수 <b id=s>0</b></div><canvas id=c width=320 height=320></canvas><div>스와이프로 숫자를 합쳐요!</div><button onclick="init()">다시 시작</button>
+<script>
+const x=c.getContext('2d');let g,sc,best=+localStorage.getItem('g48')||0;b.textContent=best;
+const col={0:'#2a305a',2:'#eee4da',4:'#ede0c8',8:'#f2b179',16:'#f59563',32:'#f67c5f',64:'#f65e3b',128:'#edcf72',256:'#edcc61',512:'#edc850',1024:'#edc53f',2048:'#edc22e'};
+function add(){const e=[];g.forEach((r,i)=>r.forEach((v,j)=>v||e.push([i,j])));if(!e.length)return;const p=e[Math.random()*e.length|0];g[p[0]][p[1]]=Math.random()<.9?2:4}
+function init(){g=[[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0]];sc=0;add();add();draw()}
+function slide(r){let a=r.filter(v=>v),o=[];for(let i=0;i<a.length;i++){if(a[i]==a[i+1]){o.push(a[i]*2);sc+=a[i]*2;i++}else o.push(a[i])}while(o.length<4)o.push(0);return o}
+function mv(k){const old=JSON.stringify(g);
+if(k=='L')g=g.map(slide);if(k=='R')g=g.map(r=>slide(r.slice().reverse()).reverse());
+if(k=='U'||k=='D'){for(let j=0;j<4;j++){let col2=g.map(r=>r[j]);if(k=='D')col2.reverse();col2=slide(col2);if(k=='D')col2.reverse();col2.forEach((v,i)=>g[i][j]=v)}}
+if(JSON.stringify(g)!=old){add();if(sc>best){best=sc;localStorage.setItem('g48',best);b.textContent=best}draw();if(over())setTimeout(()=>{x.fillStyle='rgba(0,0,0,.6)';x.fillRect(0,0,320,320);x.fillStyle='#fff';x.font='32px sans-serif';x.fillText('💀 끝!',110,170)},50)}}
+function over(){for(let i=0;i<4;i++)for(let j=0;j<4;j++){if(!g[i][j])return 0;if(g[i][j+1]==g[i][j]||(g[i+1]&&g[i+1][j]==g[i][j]))return 0}return 1}
+function draw(){s.textContent=sc;x.clearRect(0,0,320,320);g.forEach((r,i)=>r.forEach((v,j)=>{x.fillStyle=col[v]||'#3c3a32';x.fillRect(j*80+4,i*80+4,72,72);if(v){x.fillStyle=v<8?'#776e65':'#fff';x.font='bold '+(v>=1024?22:30)+'px sans-serif';x.textAlign='center';x.fillText(v,j*80+40,i*80+50)}}))}
+addEventListener('keydown',e=>{const m={ArrowLeft:'L',ArrowRight:'R',ArrowUp:'U',ArrowDown:'D'}[e.key];if(m){e.preventDefault();mv(m)}});
+let sx,sy;addEventListener('touchstart',e=>{sx=e.touches[0].clientX;sy=e.touches[0].clientY});
+addEventListener('touchend',e=>{const dx=e.changedTouches[0].clientX-sx,dy=e.changedTouches[0].clientY-sy;if(Math.abs(dx)<20&&Math.abs(dy)<20)return;mv(Math.abs(dx)>Math.abs(dy)?(dx>0?'R':'L'):(dy>0?'D':'U'))});
+init();
+</script></body></html>
