@@ -62,7 +62,7 @@ html.big body{zoom:1.14}
 <div id="menuBox" class="mask" hidden onclick="if(event.target===this)hide('menuBox')"><div class="sheet bot"><div style="display:flex"><h3 style="flex:1">☰ 메뉴</h3><a href="#" onclick="hide('menuBox');return false">닫기 ✖</a></div>
 <div id="who" class="muted" style="margin-bottom:6px"></div>
 <a class="menuitem" href="/make.html#profile">🏅 내 정보 · 배지 · 프로필 그림</a><a class="menuitem" href="/make.html">🛠 내 게임 올리기 / 고치기</a><a class="menuitem" href="/chat.html">💬 친구 · 채팅</a>
-<a class="menuitem" href="#" onclick="hide('menuBox');rqOpen();return false">🙋 이런 게임 만들어 주세요</a><a class="menuitem" href="#" onclick="hide('menuBox');tut(0);return false">❓ 튜토리얼 다시 보기</a><a class="menuitem" href="/help.html">📖 설명지</a><a class="menuitem" href="/terms.html">📜 이용약관</a><a class="menuitem" href="/privacy.html">🔒 개인정보 처리방침</a>
+<a class="menuitem" href="#" onclick="hide('menuBox');rnd();return false">🎲 아무 게임이나 할래!</a><a class="menuitem" href="#" onclick="hide('menuBox');shareSite();return false">📤 친구에게 GameBase 알리기</a><a class="menuitem" href="#" onclick="hide('menuBox');rqOpen();return false">🙋 이런 게임 만들어 주세요</a><a class="menuitem" href="#" onclick="hide('menuBox');tut(0);return false">❓ 튜토리얼 다시 보기</a><a class="menuitem" href="/help.html">📖 설명지</a><a class="menuitem" href="/terms.html">📜 이용약관</a><a class="menuitem" href="/privacy.html">🔒 개인정보 처리방침</a>
 <a class="menuitem" href="#" id="thm" onclick="toggleTheme();return false">🌙 화면 밝게/어둡게</a><a class="menuitem" href="#" id="bigb" onclick="toggleBig();return false">🔠 글자 크게/작게</a>
 <a class="menuitem" id="inout" href="/make.html">🔑 로그인</a></div></div>
 <!-- 알림 -->
@@ -133,6 +133,8 @@ async function ntOpen(){if(!TOK)return needLogin('알림');show('ntBox');const j
 async function share(s,n){const url=location.origin+'/g/'+s+'/';try{if(navigator.share){await navigator.share({title:n,text:'이 게임 해 봐! '+n,url});return}}catch(e){return}try{await navigator.clipboard.writeText(url);toast('링크를 복사했어요! 친구에게 붙여 넣어요 📋')}catch(e){prompt('이 링크를 복사해요',url)}}
 
 // ---------- 신고 ----------
+function rnd(){if(!ALL.length)return;const g=ALL[Math.floor(Math.random()*ALL.length)];location.href='/g/'+g.slug+'/'}
+async function shareSite(){const d={title:'GameBase',text:'GameBase에서 같이 게임하자! 🎮',url:location.origin};try{if(navigator.share)await navigator.share(d);else{await navigator.clipboard.writeText(d.url);alert('주소를 복사했어요! 친구에게 붙여넣기 해요 📋')}}catch(e){}}
 let RS='';
 function rep(s,n){RS=s;$('repN').textContent=n;show('repBox')}
 async function repGo(r){hide('repBox');await fetch('/api/studio/games/'+RS+'/report',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({reason:r})});toast('신고했어요. 고마워요! 🙏')}
