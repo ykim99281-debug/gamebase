@@ -349,6 +349,11 @@ server.listen(0, async () => {
       assert.equal((await rt(5, { 'content-type': 'application/json' })).status, 401); assert.equal((await rt(9, bh)).status, 400, 'star range');
       const r1 = await (await rt(4, bh)).json(); assert.equal(r1.rate, 4); assert.equal(r1.rn, 1); const r2 = await (await rt(2, bh)).json(); assert.equal(r2.rn, 1, 'one vote per person'); assert.equal(r2.rate, 2);
       assert.equal((await (await fetch(base + '/api/studio/games')).json()).find(g => g.slug === gs0.slug).rate, 2); }
+    { const g0 = (await (await fetch(base + '/api/studio/games')).json())[0]; const n2 = (await aj('POST', '/news', { title: '고정글' }))[1]; await aj('POST', '/news', { title: '나중글' });
+      assert.equal((await aj('POST', '/news/' + n2.id + '/pin'))[1].pin, true); assert.equal((await (await fetch(base + '/api/studio/news')).json())[0].title, '고정글', 'pinned first');
+      for (const x of (await aj('GET', '/news'))[1]) await aj('DELETE', '/news/' + x.id);
+      assert.equal((await aj('POST', '/allgames/' + g0.slug + '/resetplays'))[0], 200); assert.equal((await (await fetch(base + '/api/studio/games')).json()).find(g => g.slug === g0.slug).plays, 0);
+      assert.ok(typeof (await aj('GET', '/stats'))[1].uptime === 'number', 'uptime in stats'); }
     const sn = (await aj('POST', '/staff', { name: '메모맨' }))[1]; assert.equal((await aj('POST', '/staff/' + sn.id + '/note', { text: '게임 검사' }))[1].note, '게임 검사'); assert.equal((await aj('GET', '/staff'))[1].find(x => x.id === sn.id).note, '게임 검사'); await aj('DELETE', '/staff/' + sn.id);
     await aj('DELETE', '/news/' + nw.id); assert.equal((await (await fetch(base + '/api/studio/news')).json()).length, 0); }
   // admin panel: stats + user management

@@ -91,19 +91,19 @@ function toast(t){const e=$('toast');e.textContent=t;e.style.display='block';cle
 const TOK=localStorage.getItem('studio_tok')||'';
 const AH=()=>TOK?{authorization:'Bearer '+TOK,'content-type':'application/json'}:{'content-type':'application/json'};
 const needLogin=m=>{if(confirm(m+'는 로그인해야 해요. 로그인하러 갈까요?'))location.href='/make.html'};
-let ALL=[],CAT='',CATS=[],LIKED=[],FAVS=[],PICK='',PAGE=1;const PER=12;
+let ME='',QSTREAK=0;let ALL=[],CAT='',CATS=[],LIKED=[],FAVS=[],PICK='',PAGE=1;const PER=12;
 const REC=()=>JSON.parse(localStorage.recent||'[]');
 
 // ---------- 목록 ----------
-function chips(){$('cats').innerHTML=['',...CATS,'❤️ 내 좋아요','⭐ 보관함','🕒 최근'].map(c=>{const n=CATS.includes(c)?' '+ALL.filter(g=>g.cat===c).length:'';return `<button class="btn sm${c===CAT?'':' rep'}" onclick="setCat('${c}')">${c||'전체'}${n}</button>`}).join('')}
-function setCat(c){CAT=c;PAGE=1;chips();draw()}
+function chips(){$('cats').innerHTML=['',...CATS,'❤️ 내 좋아요','⭐ 보관함','🕒 최근','🌟 별점 높은','💎 숨은 게임','🛠 내 게임'].map(c=>{const n=CATS.includes(c)?' '+ALL.filter(g=>g.cat===c).length:'';return `<button class="btn sm${c===CAT?'':' rep'}" onclick="setCat('${c}')">${c||'전체'}${n}</button>`}).join('')}
+function setCat(c){CAT=c;PAGE=1;chips();draw();questBar()}
 function ago0(t){const d=Math.floor((Date.now()-t)/864e5);return d<1?'오늘 · ':d<30?d+'일 전 · ':''}
 function card(g){const mine=LIKED.includes(g.slug);
   return `<div class="card"><h3>${g.featured?'⭐ ':''}${Date.now()-g.created<2592e5?'🆕 ':''}${esc(g.name)}</h3>${g.desc?`<div>${esc(g.desc)}</div>`:''}
   <span class="muted">${ago0(g.created)}${g.cat?`<span class="tag">${esc(g.cat)}</span> `:''}${g.av?esc(g.av)+' ':''}<a href="${g.uid?'/u.html?id='+esc(g.uid):'#'}">${esc(g.by||'-')}</a>${g.ver?' <span class="ver" title="인증 크리에이터">✔</span>':''} · ▶ ${g.plays}회</span>
   <div class="row"><a class="btn" href="/g/${esc(g.slug)}/" onclick="seen('${esc(g.slug)}')">▶ 하기</a><button class="btn rep" onclick="rateOpen('${esc(g.slug)}','${esc(g.name)}')" title="별점">${g.rn?'★'+g.rate:'☆ 별점'}</button><button class="btn rep" onclick="like('${esc(g.slug)}')">${mine?'❤️':'🤍'} ${g.likes}</button><button class="btn rep" onclick="fav('${esc(g.slug)}')" title="보관함">${FAVS.includes(g.slug)?'⭐':'☆'}</button><button class="btn rep" onclick="cm('${esc(g.slug)}','${esc(g.name)}')">💬 ${g.comments}</button><button class="btn rep" onclick="share('${esc(g.slug)}','${esc(g.name)}')">🔗</button><button class="btn rep" onclick="rep('${esc(g.slug)}','${esc(g.name)}')">🚩</button></div></div>`}
 function draw(){const q=$('q').value.trim().toLowerCase(),so=$('sort').value,rec=REC();
-  const gs=ALL.filter(g=>(!CAT||(CAT==='❤️ 내 좋아요'?LIKED.includes(g.slug):CAT==='⭐ 보관함'?FAVS.includes(g.slug):CAT==='🕒 최근'?rec.includes(g.slug):g.cat===CAT))&&(!q||(g.name+' '+(g.by||'')+' '+(g.desc||'')).toLowerCase().includes(q)));
+  const gs=ALL.filter(g=>(!CAT||(CAT==='❤️ 내 좋아요'?LIKED.includes(g.slug):CAT==='⭐ 보관함'?FAVS.includes(g.slug):CAT==='🕒 최근'?rec.includes(g.slug):CAT==='🌟 별점 높은'?g.rn>0&&g.rate>=4:CAT==='💎 숨은 게임'?g.plays<10:CAT==='🛠 내 게임'?(ME&&g.uid===ME):g.cat===CAT))&&(!q||(g.name+' '+(g.by||'')+' '+(g.desc||'')).toLowerCase().includes(q)));
   if(CAT==='🕒 최근')gs.sort((a,b)=>rec.indexOf(a.slug)-rec.indexOf(b.slug));else if(so==='star')gs.sort((a,b)=>b.rate-a.rate||b.rn-a.rn);else if(so==='name')gs.sort((a,b)=>a.name.localeCompare(b.name,'ko'));else if(so==='hot')gs.sort((a,b)=>b.plays-a.plays);else if(so==='like')gs.sort((a,b)=>b.likes-a.likes||b.plays-a.plays);
   $('cnt').textContent='('+gs.length+'개)';
   $('list').innerHTML=gs.length?gs.slice(0,PAGE*PER).map(card).join(''):'<p class="muted">'+(ALL.length?(CAT||q?'찾는 게임이 없어요. 다른 말로 찾아봐요!':''):'아직 게임이 없어요. 첫 번째 게임을 올려 보세요!')+'</p>';
@@ -125,8 +125,12 @@ async function load(n=0){
 function who(n){if(!n)return;$('q').value=n;PAGE=1;draw();$('q').scrollIntoView({behavior:'smooth'})}
 function questDay(){return new Date(Date.now()+9*36e5).toISOString().slice(0,10)}
 function quest(){let q;try{q=JSON.parse(localStorage.quest||'{}')}catch(e){q={}}if(q.d!==questDay())q={d:questDay(),s:[]};return q}
-function questBar(){const e=$('quest');if(!e)return;const q=quest(),n=Math.min(3,q.s.length);e.innerHTML=`<div class="card" style="margin:0 0 10px;padding:10px"><b>📅 오늘의 퀘스트</b> <span class="muted">서로 다른 게임 3개 해보기</span><div style="margin-top:6px;font-size:22px">${[0,1,2].map(i=>i<n?'⭐':'☆').join(' ')} <span class="muted" style="font-size:14px">${n>=3?'🎉 오늘 퀘스트 완료!':n+'/3'}</span></div></div>`}
-function seen(s){const q=quest();if(!q.s.includes(s)){q.s.push(s);localStorage.quest=JSON.stringify(q)}const r=REC().filter(x=>x!==s);r.unshift(s);localStorage.recent=JSON.stringify(r.slice(0,12))}
+addEventListener('keydown',e=>{if(e.key==='/'&&!/INPUT|TEXTAREA|SELECT/.test((document.activeElement||{}).tagName||'')){e.preventDefault();$('q').focus()}});
+function clearRecent(){localStorage.removeItem('recent');draw();resumeBtn()}
+const TIPS=['💡 게임 카드의 ⭐를 누르면 보관함에 저장돼요','💡 ☰ 메뉴의 🎲 버튼으로 아무 게임이나 해봐요','💡 친구에게 게임 링크를 📤 공유해 봐요','💡 마음에 든 게임엔 ❤️와 ★ 별점을 주세요','💡 모르는 사람에게 이름·전화번호를 알려주면 안 돼요 🔒','💡 키보드에서 / 를 누르면 검색창으로 가요','💡 오늘의 퀘스트를 매일 하면 연속 기록이 쌓여요','💡 내 게임을 올리려면 ☰ → 🛠 내 게임 올리기'];
+function questBar(){const e=$('quest');if(!e)return;const q=quest(),n=Math.min(3,q.s.length);e.innerHTML=`<div class="card" style="margin:0 0 10px;padding:10px"><b>📅 오늘의 퀘스트</b> <span class="muted">서로 다른 게임 3개 해보기</span><div style="margin-top:6px;font-size:22px">${[0,1,2].map(i=>i<n?'⭐':'☆').join(' ')} <span class="muted" style="font-size:14px">${n>=3?'🎉 오늘 퀘스트 완료!':n+'/3'}</span>${qs()?` <span class="muted" style="font-size:14px">· 🔥 ${qs()}일 연속</span>`:''}</div><div class="muted" style="margin-top:6px;font-size:13px">${TIPS[Math.floor(Date.now()/864e5)%TIPS.length]}</div>${CAT==='🕒 최근'?'<button class="btn sm rep" onclick="clearRecent()" style="margin-top:6px">🗑 최근 기록 지우기</button>':''}</div>`}
+function qs(){try{const s=JSON.parse(localStorage.qstreak||'{}'),t=questDay(),y=new Date(Date.now()+9*36e5-864e5).toISOString().slice(0,10);return s.last===t||s.last===y?s.n||0:0}catch(e){return 0}}
+function seen(s){const q=quest();if(!q.s.includes(s)){q.s.push(s);localStorage.quest=JSON.stringify(q);if(q.s.length===3){const st=JSON.parse(localStorage.qstreak||'{}'),y=new Date(Date.now()+9*36e5-864e5).toISOString().slice(0,10);const n=st.last===y?(st.n||0)+1:1;localStorage.qstreak=JSON.stringify({last:q.d,n,best:Math.max(n,st.best||0)})}}const r=REC().filter(x=>x!==s);r.unshift(s);localStorage.recent=JSON.stringify(r.slice(0,12))}
 function newRow(){const e=$('newrow');if(!e)return;const n=[...ALL].sort((a,b)=>b.created-a.created).slice(0,6),tp=ALL.reduce((s,g)=>s+g.plays,0);
   e.innerHTML=`<div class="muted" style="margin:4px 0">🎮 게임 ${ALL.length}개 · 총 ${tp}번 플레이됐어요</div><h2 class="t">🆕 새로 올라온 게임</h2><div style="display:flex;gap:8px;overflow-x:auto;padding-bottom:8px">${n.map(g=>`<a class="btn" style="flex:0 0 auto" href="/g/${esc(g.slug)}/" onclick="seen('${esc(g.slug)}')">${esc(g.name)}</a>`).join('')}</div>`}
 function resumeBtn(){newRow();questBar();chips();const r=REC()[0],g=ALL.find(x=>x.slug===r);const e=$('resume');if(!e)return;e.innerHTML=g?`<a class="btn" style="display:block;text-align:center;margin-bottom:10px" href="/g/${esc(g.slug)}/">▶ 이어서 하기: ${esc(g.name)}</a>`:''}
@@ -139,7 +143,7 @@ async function fav(s){if(!TOK)return needLogin('보관함');const r=await fetch(
 let RSLUG='';function rateOpen(s,n){if(!TOK)return needLogin('별점');RSLUG=s;$('rateT').textContent='⭐ '+n+' 별점 주기';show('rateBox')}
 async function rate(n){const r=await fetch('/api/studio/games/'+RSLUG+'/rate',{method:'POST',headers:AH(),body:JSON.stringify({n})});const j=await r.json().catch(()=>({}));hide('rateBox');if(!r.ok)return toast(j.error||'안 됐어요');toast('★'.repeat(n)+' 고마워요!');const g=ALL.find(x=>x.slug===RSLUG);if(g){g.rate=j.rate;g.rn=j.rn;draw()}}
 async function newsOpen(){show('newsBox');const l=await (await fetch('/api/studio/news')).json();if(l[0])localStorage.newsSeen=l[0].id;$('nwb').style.display='none';
-  $('newsList').innerHTML=l.length?l.map(n=>`<div class="card"><b>${esc(n.title)}</b> <span class="muted">${new Date(n.at+324e5).toISOString().slice(5,10)}</span>${n.text?`<div style="white-space:pre-wrap;margin-top:4px">${esc(n.text)}</div>`:''}</div>`).join(''):'<p class="muted">아직 새소식이 없어요</p>'}
+  $('newsList').innerHTML=l.length?l.map(n=>`<div class="card">${n.pin?'📌 ':''}<b>${esc(n.title)}</b> <span class="muted">${new Date(n.at+324e5).toISOString().slice(5,10)}</span>${n.text?`<div style="white-space:pre-wrap;margin-top:4px">${esc(n.text)}</div>`:''}</div>`).join(''):'<p class="muted">아직 새소식이 없어요</p>'}
 async function ntOpen(){if(!TOK)return needLogin('알림');show('ntBox');const j=await (await fetch('/api/studio/notifs',{headers:AH()})).json();
   $('ntList').innerHTML=j.list.length?j.list.map(n=>`<div style="padding:9px 0;border-bottom:1px solid #2a2f50;${n.fresh?'font-weight:bold':'opacity:.8'}">${n.fresh?'🔹 ':''}${esc(n.text)} <span class="muted">${new Date(n.at).toLocaleString()}</span></div>`).join(''):'<p class="muted">아직 알림이 없어요. 내 게임에 ❤️나 💬가 달리면 여기 떠요!</p>';
   $('nb').style.display='none';fetch('/api/studio/notifs',{method:'POST',headers:AH(),body:'{}'})}
@@ -188,6 +192,7 @@ fetch('/api/studio/events').then(r=>r.json()).then(es=>{$('events').innerHTML=(e
 if(TOK){fetch('/api/studio/favs',{headers:AH()}).then(r=>r.json()).then(l=>{FAVS=Array.isArray(l)?l:[];draw()}).catch(()=>{});
   fetch('/api/studio/checkin',{method:'POST',headers:AH(),body:'{}'}).then(r=>r.json()).then(j=>{if(j.fresh)toast('🔥 '+j.streak+'일 연속 출석! '+(j.streak>=7?'대단해요!':'내일도 와요'))}).catch(()=>{});
   fetch('/api/studio/notifs',{headers:AH()}).then(r=>r.json()).then(j=>{if(j.unread){$('nb').textContent=j.unread>99?'99+':j.unread;$('nb').style.display='block'}}).catch(()=>{})}
+if(TOK)fetch('/api/studio/me',{headers:AH()}).then(r=>r.json()).then(j=>{ME=j.id||'';draw()}).catch(()=>{});
 if(TOK)fetch('/api/studio/liked',{headers:AH()}).then(r=>r.json()).then(l=>{LIKED=Array.isArray(l)?l:[];draw()}).catch(()=>{});
 load();
 (async()=>{if(!TOK)return;try{const r=await fetch('/api/studio/chat/inbox',{headers:AH()});if(!r.ok)return;const j=await r.json();if(j.unread){$('cb').textContent=j.unread>99?'99+':j.unread;$('cb').style.display='block'}}catch(e){}})();
