@@ -375,6 +375,14 @@ server.listen(0, async () => {
       assert.equal((await cj('POST', '/coins/quest', {}))[1].got, 5); assert.equal((await cj('POST', '/coins/quest', {}))[1].got, 0, 'quest once a day');
       const gl2 = await (await fetch(base + '/api/studio/games')).json(); const before = (await cj('GET', '/coins'))[1].coins; await cj('POST', '/games/' + gl2[1].slug + '/rate', { n: 3 }); await cj('POST', '/games/' + gl2[1].slug + '/rate', { n: 4 });
       assert.equal((await cj('GET', '/coins'))[1].coins, before + 2, 'first rating only');
+      { const bc1 = (await cj('POST', '/coins/badges', {}))[1]; assert.ok(bc1.badges >= 1 && bc1.got >= 15, 'badge reward'); assert.equal((await cj('POST', '/coins/badges', {}))[1].badges, 0, 'badge reward once');
+        assert.equal((await cj('GET', '/coins/top', null, {}))[1][0].coins > 0, true, 'public leaderboard');
+        await aj('POST', '/coins/grant', { uid: bu.user.id, amount: 100 }); const pre = (await cj('GET', '/coins'))[1].coins;
+        assert.equal((await cj('POST', '/shop/buy', { id: 'nc:빨강' }))[0], 200); assert.equal((await cj('POST', '/shop/equip', { id: 'nc:빨강', kind: 'nc' }))[1].color, '#ff5252');
+        assert.equal((await (await fetch(base + '/api/studio/user/' + bu.user.id)).json()).nc, '#ff5252', 'name color public'); assert.equal((await cj('POST', '/shop/equip', { id: 'tt:스타', kind: 'nc' }))[0], 400, 'kind mismatch');
+        await aj('PUT', '/shop', { sale: 50 }); const sl = (await cj('GET', '/coins'))[1]; assert.equal(sl.sale, 50); assert.equal(sl.items.find(x => x.id === 'tt:🏆' || x.id === 'tt:챔피언').price, 50, 'sale halves price'); await aj('PUT', '/shop', { sale: 0 });
+        const ga = (await aj('POST', '/coins/grant-all', { amount: 5, reason: '이벤트' }))[1]; assert.ok(ga.users >= 1); assert.equal((await aj('POST', '/coins/grant-all', { amount: 500 }))[0], 400);
+        assert.equal((await cj('GET', '/coins'))[1].coins, pre - 30 + 5, 'grant-all received'); }
       const ap = (await aj('PUT', '/shop', { price: { 'tt:번개손': 7 }, off: ['tt:🐢'], mult: 2 }))[1]; assert.equal(ap.items.find(x => x.id === 'tt:번개손').price, 7); assert.equal(ap.mult, 2);
       const b2 = (await cj('GET', '/coins'))[1].coins; await cj('POST', '/coins/quest', {}); await aj('PUT', '/shop', { off: [], price: { 'tt:번개손': 30 }, mult: 1 });
       const st9 = (await aj('GET', '/coins'))[1]; assert.ok(st9.total > 0 && st9.richest.length >= 1 && st9.items.length >= 10, 'admin coin overview');

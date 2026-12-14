@@ -194,15 +194,26 @@ const cats = () => (db.settings.cats && db.settings.cats.length ? db.settings.ca
 const AVATARS = ['😀', '😎', '🤩', '🥳', '😺', '🐶', '🐼', '🦊', '🐸', '🦄', '🐲', '🤖', '👾', '👻', '🎃', '🌟', '🔥', '🍀', '🍉', '🍕', '⚽', '🎮', '🚀', '🌈'];
 // 🪙 virtual coins (no real money): earn by playing nicely, spend in the shop
 const SHOP = [['av', '👑', '왕관', 60], ['av', '🦁', '사자', 40], ['av', '🐉', '용', 50], ['av', '🚀', '로켓', 40], ['av', '🌈', '무지개', 40], ['av', '💎', '다이아', 100], ['av', '🧙', '마법사', 50], ['av', '🥷', '닌자', 50],
-  ['tt', '⚡', '번개손', 30], ['tt', '🌟', '스타', 50], ['tt', '🧠', '두뇌왕', 50], ['tt', '🎯', '명사수', 40], ['tt', '🏆', '챔피언', 100], ['tt', '🐢', '느긋이', 20]]
+  ['tt', '⚡', '번개손', 30], ['tt', '🌟', '스타', 50], ['tt', '🧠', '두뇌왕', 50], ['tt', '🎯', '명사수', 40], ['tt', '🏆', '챔피언', 100], ['tt', '🐢', '느긋이', 20], ['nc', '🔴', '빨강', 30], ['nc', '🟠', '주황', 30], ['nc', '🟡', '노랑', 30], ['nc', '🟢', '초록', 30], ['nc', '🔵', '파랑', 30], ['nc', '🟣', '보라', 30]]
   .map(([k, e, n, p]) => ({ id: k + ':' + (k === 'av' ? e : n), kind: k, e, name: n, price: p }));
-const shopList = () => { const o = (db.settings.shop || {}); return SHOP.map(x => ({ ...x, price: Math.max(0, Math.min(9999, Math.round(+(o.price || {})[x.id]) || x.price)), off: (o.off || []).includes(x.id) })); };
+const NCOL = { 빨강: '#ff5252', 주황: '#ff9800', 노랑: '#ffd600', 초록: '#69f0ae', 파랑: '#40c4ff', 보라: '#e040fb' };
+const saleOf = () => [20, 50].includes(+((db.settings.shop || {}).sale)) ? +db.settings.shop.sale : 0;
+const shopList = () => { const o = (db.settings.shop || {}); return SHOP.map(x => ({ ...x, price: Math.floor(Math.max(0, Math.min(9999, Math.round(+(o.price || {})[x.id]) || x.price)) * (100 - saleOf()) / 100), off: (o.off || []).includes(x.id) })); };
 const titleOf = su => { const t = su && su.eq && su.eq.tt; const it = t && SHOP.find(x => x.id === t); return it && (su.owned || []).includes(t) ? it.e + ' ' + it.name : ''; };
+const nameColor = su => { const t = su && su.eq && su.eq.nc; return t && (su.owned || []).includes(t) ? NCOL[t.slice(3)] || '' : ''; };
 function coin(uid, n, why, act) { // act=true → counts toward the daily activity cap (30)
   const su = SU(uid); if (!su || !n) return 0; n = Math.round(n);
   if (n > 0) { n *= (db.settings.coinMult === 2 ? 2 : 1); if (act) { const d = dayKey(); if (!su.cd || su.cd.d !== d) su.cd = { d, n: 0 }; const room = Math.max(0, 30 - su.cd.n); n = Math.min(n, room); su.cd.n += n; } }
   if (!n) return 0; su.coins = Math.max(0, (su.coins || 0) + n); (su.cl = su.cl || []).unshift({ at: Date.now(), n, why: String(why).slice(0, 40) }); if (su.cl.length > 30) su.cl.length = 30; return n;
 }
+function badgeCalc(uid) { const user = { uid };
+    const su = SU(user.uid), mine = Object.values(db.projects).flatMap(P => Object.values(P.games || {})).filter(g => g.owner === user.uid);
+    const plays = mine.reduce((n, g) => n + (g.plays || 0), 0), likes = mine.reduce((n, g) => n + (g.likes || []).length, 0);
+    const cmts = Object.values(db.comments).reduce((n, l) => n + l.filter(c => c.uid === user.uid).length, 0), fr = (db.chat.friends[user.uid] || []).length;
+    const reqs = db.requests.filter(r => r.uid === user.uid).length, days = Math.floor((Date.now() - su.created) / 864e5);
+    const B = [['🌱', '새싹', '가입했어요', true], ['🎮', '첫 게임', '게임을 1개 올렸어요', mine.length >= 1], ['🏆', '게임왕', '게임을 3개 올렸어요', mine.length >= 3], ['🔥', '인기쟁이', '내 게임이 50번 플레이됐어요', plays >= 50],
+      ['❤️', '사랑받는 개발자', '좋아요를 10개 받았어요', likes >= 10], ['💬', '수다쟁이', '댓글을 10개 썼어요', cmts >= 10], ['🤝', '인싸', '친구가 3명이에요', fr >= 3], ['🙋', '아이디어 뱅크', '게임 요청을 보냈어요', reqs >= 1], ['📅', '단골', '가입한 지 7일이 지났어요', days >= 7], ['🔥', '불꽃 출석', '7일 연속으로 놀러 왔어요', (su.best || 0) >= 7], ['✔️', '인증 크리에이터', '관리자가 인증했어요', !!su.verified]];
+  return { su, mine, plays, likes, cmts, fr, days, B }; }
 function rewardGame(g) { // +30 coins for a newly published game, at most 5 times per person (no upload/delete farming)
   const su = g && g.owner && SU(g.owner); if (!su || g.coined || (su.gr || 0) >= 5) return; g.coined = true; su.gr = (su.gr || 0) + 1; const n = coin(g.owner, 30, '게임 공개 🎉'); if (n) notify(g.owner, `🪙 "${g.name}" 공개 축하! 코인 ${n}개를 받았어요`);
 }
@@ -267,7 +278,7 @@ async function dropGame(slug) {
   await blobDel(slug); save(); return true;
 }
 const days7 = g => Array.from({ length: 7 }, (_, i) => (g.pd || {})[dayKey(Date.now() - (6 - i) * 864e5)] || 0);
-const gameInfo = g => ({ slug: g.slug, name: g.name, by: g.ownerName || null, created: g.created, size: gameSize(g), plays: g.plays || 0, featured: !!g.featured, desc: g.desc || '', cat: g.cat || '', pending: !!g.pending, av: (g.owner && db.projects.studio.users[g.owner]?.avatar) || '', uid: g.owner && g.owner !== 'admin' ? g.owner : '', wk: Object.entries(g.pd || {}).reduce((n, [k, v]) => k >= dayKey(Date.now() - 7 * 864e5) ? n + v : n, 0), ver: !!(g.owner && db.projects.studio.users[g.owner]?.verified), tt: titleOf(g.owner && db.projects.studio.users[g.owner]), likes: (g.likes || []).length, comments: (db.comments[g.slug] || []).length, rn: Object.keys(g.rt || {}).length, rate: Object.keys(g.rt || {}).length ? Math.round(Object.values(g.rt).reduce((a, b) => a + b, 0) / Object.keys(g.rt).length * 10) / 10 : 0 });
+const gameInfo = g => ({ slug: g.slug, name: g.name, by: g.ownerName || null, created: g.created, size: gameSize(g), plays: g.plays || 0, featured: !!g.featured, desc: g.desc || '', cat: g.cat || '', pending: !!g.pending, av: (g.owner && db.projects.studio.users[g.owner]?.avatar) || '', uid: g.owner && g.owner !== 'admin' ? g.owner : '', wk: Object.entries(g.pd || {}).reduce((n, [k, v]) => k >= dayKey(Date.now() - 7 * 864e5) ? n + v : n, 0), ver: !!(g.owner && db.projects.studio.users[g.owner]?.verified), tt: titleOf(g.owner && db.projects.studio.users[g.owner]), nc: nameColor(g.owner && db.projects.studio.users[g.owner]), likes: (g.likes || []).length, comments: (db.comments[g.slug] || []).length, rn: Object.keys(g.rt || {}).length, rate: Object.keys(g.rt || {}).length ? Math.round(Object.values(g.rt).reduce((a, b) => a + b, 0) / Object.keys(g.rt).length * 10) / 10 : 0 });
 async function adminGames(req, res, p, P) { // admin only: list / upload / delete (own, trusted-capable games)
   const slug = p[3];
   if (req.method === 'GET') return json(res, 200, Object.values(P.games || {}).map(g => ({ ...gameInfo(g), files: Object.keys(g.files).length, trusted: !!g.trusted, listed: !!g.listed })));
@@ -501,14 +512,19 @@ async function studio(req, res, p, admin, ip) {
     if (req.method === 'POST') { su.nread = Date.now(); save(); return json(res, 200, { ok: true }); }
     return json(res, 200, { unread: l.filter(n => n.at > (su.nread || 0)).length, list: [...l].reverse().slice(0, 30).map(n => ({ ...n, fresh: n.at > (su.nread || 0) })) });
   }
-  if (p[2] === 'coins' && req.method === 'GET') {
+  if (p[2] === 'coins' && !p[3] && req.method === 'GET') {
     if (!user) return json(res, 401, { error: '로그인이 필요해요' });
-    const su = SU(user.uid); return json(res, 200, { coins: su.coins || 0, owned: su.owned || [], equip: su.eq || {}, log: (su.cl || []).slice(0, 15), mult: db.settings.coinMult === 2 ? 2 : 1, qdone: su.qday === dayKey(), items: shopList().filter(x => !x.off || (su.owned || []).includes(x.id)) });
+    const su = SU(user.uid); return json(res, 200, { coins: su.coins || 0, owned: su.owned || [], equip: su.eq || {}, log: (su.cl || []).slice(0, 15), mult: db.settings.coinMult === 2 ? 2 : 1, streak: su.sday === dayKey() || su.sday === dayKey(Date.now() - 864e5) ? su.streak || 0 : 0, sale: saleOf(), claim: (() => { const { B } = badgeCalc(user.uid); return B.filter(b => b[3] && !(su.bc || []).includes(b[1])).length; })(), qdone: su.qday === dayKey(), items: shopList().filter(x => !x.off || (su.owned || []).includes(x.id)) });
   }
   if (p[2] === 'coins' && p[3] === 'quest' && req.method === 'POST') { // once a day (trust-based, small)
     if (!user) return json(res, 401, { error: '로그인이 필요해요' }); const su = SU(user.uid);
     if (su.qday === dayKey()) return json(res, 200, { got: 0, coins: su.coins || 0 }); su.qday = dayKey(); const g = coin(user.uid, 5, '오늘의 퀘스트'); save(); return json(res, 200, { got: g, coins: su.coins || 0 });
   }
+  if (p[2] === 'coins' && p[3] === 'badges' && req.method === 'POST') { // +15 for each newly earned badge
+    if (!user) return json(res, 401, { error: '로그인이 필요해요' }); const su = SU(user.uid), { B } = badgeCalc(user.uid); su.bc = su.bc || []; let got = 0, n = 0;
+    for (const b of B) if (b[3] && !su.bc.includes(b[1])) { su.bc.push(b[1]); got += coin(user.uid, 15, b[0] + ' ' + b[1] + ' 배지'); n++; } save(); return json(res, 200, { badges: n, got, coins: su.coins || 0 });
+  }
+  if (p[2] === 'coins' && p[3] === 'top' && req.method === 'GET') return json(res, 200, Object.values(db.projects.studio.users).filter(u => u.coins > 0 && !u.banned).sort((a, z) => z.coins - a.coins).slice(0, 10).map(u => ({ name: u.name, av: u.avatar || '', tt: titleOf(u), nc: nameColor(u), coins: u.coins })));
   if (p[2] === 'shop' && p[3] === 'buy' && req.method === 'POST') {
     if (!user) return json(res, 401, { error: '로그인이 필요해요' });
     const b = await body(req, 300), it = shopList().find(x => x.id === (b && b.id)), su = SU(user.uid); if (!it || it.off) return json(res, 404, { error: '지금은 살 수 없어요' });
@@ -517,7 +533,8 @@ async function studio(req, res, p, admin, ip) {
   }
   if (p[2] === 'shop' && p[3] === 'equip' && req.method === 'POST') { // titles only (avatars use /avatar)
     if (!user) return json(res, 401, { error: '로그인이 필요해요' }); const b = await body(req, 300), su = SU(user.uid), id = b && b.id;
-    if (id) { if (!/^tt:/.test(id) || !(su.owned || []).includes(id)) return json(res, 400, { error: '가지고 있는 칭호만 달 수 있어요' }); } (su.eq = su.eq || {}).tt = id || ''; save(); return json(res, 200, { title: titleOf(su) });
+    const kind = (b && b.kind) === 'nc' ? 'nc' : 'tt';
+    if (id) { if (!new RegExp('^' + kind + ':').test(id) || !(su.owned || []).includes(id)) return json(res, 400, { error: '가지고 있는 것만 쓸 수 있어요' }); } (su.eq = su.eq || {})[kind] = id || ''; save(); return json(res, 200, { title: titleOf(su), color: nameColor(su) });
   }
   if (p[2] === 'checkin' && req.method === 'POST') { // daily attendance streak
     if (!user) return json(res, 401, { error: '로그인이 필요해요' });
@@ -547,18 +564,13 @@ async function studio(req, res, p, admin, ip) {
   if (p[2] === 'user' && p[3] && req.method === 'GET') { // public creator page
     const tu = SU(p[3]); if (!tu || tu.banned) return json(res, 404, { error: 'not found' });
     const gs = live().filter(g => g.owner === p[3]);
-    return json(res, 200, { id: tu.id, name: tu.name, tt: titleOf(tu), bio: tu.bio || '', avatar: tu.avatar || '', verified: !!tu.verified, days: Math.floor((Date.now() - tu.created) / 864e5), streak: tu.best || 0,
+    return json(res, 200, { id: tu.id, name: tu.name, tt: titleOf(tu), nc: nameColor(tu), bio: tu.bio || '', avatar: tu.avatar || '', verified: !!tu.verified, days: Math.floor((Date.now() - tu.created) / 864e5), streak: tu.best || 0,
       games: gs.map(gameInfo), plays: gs.reduce((n, g) => n + (g.plays || 0), 0), likes: gs.reduce((n, g) => n + (g.likes || []).length, 0) });
   }
   if (p[2] === 'profile' && req.method === 'GET') {
     if (!user) return json(res, 401, { error: '로그인이 필요해요' });
-    const su = SU(user.uid), mine = Object.values(db.projects).flatMap(P => Object.values(P.games || {})).filter(g => g.owner === user.uid);
-    const plays = mine.reduce((n, g) => n + (g.plays || 0), 0), likes = mine.reduce((n, g) => n + (g.likes || []).length, 0);
-    const cmts = Object.values(db.comments).reduce((n, l) => n + l.filter(c => c.uid === user.uid).length, 0), fr = (db.chat.friends[user.uid] || []).length;
-    const reqs = db.requests.filter(r => r.uid === user.uid).length, days = Math.floor((Date.now() - su.created) / 864e5);
-    const B = [['🌱', '새싹', '가입했어요', true], ['🎮', '첫 게임', '게임을 1개 올렸어요', mine.length >= 1], ['🏆', '게임왕', '게임을 3개 올렸어요', mine.length >= 3], ['🔥', '인기쟁이', '내 게임이 50번 플레이됐어요', plays >= 50],
-      ['❤️', '사랑받는 개발자', '좋아요를 10개 받았어요', likes >= 10], ['💬', '수다쟁이', '댓글을 10개 썼어요', cmts >= 10], ['🤝', '인싸', '친구가 3명이에요', fr >= 3], ['🙋', '아이디어 뱅크', '게임 요청을 보냈어요', reqs >= 1], ['📅', '단골', '가입한 지 7일이 지났어요', days >= 7], ['🔥', '불꽃 출석', '7일 연속으로 놀러 왔어요', (su.best || 0) >= 7], ['✔️', '인증 크리에이터', '관리자가 인증했어요', !!su.verified]];
-    return json(res, 200, { name: su.name, coins: su.coins || 0, tt: titleOf(su), bio: su.bio || '', avatar: su.avatar || '', streak: su.streak || 0, bestStreak: su.best || 0, id: su.id, days, games: mine.length, plays, likes, comments: cmts, friends: fr, verified: !!su.verified, badges: B.map(([ic, n, d, ok]) => ({ ic, n, d, ok })) });
+    const { su, mine, plays, likes, cmts, fr, days, B } = badgeCalc(user.uid);
+    return json(res, 200, { name: su.name, coins: su.coins || 0, tt: titleOf(su), claim: B.filter(b => b[3] && !(su.bc || []).includes(b[1])).length, bio: su.bio || '', avatar: su.avatar || '', streak: su.streak || 0, bestStreak: su.best || 0, id: su.id, days, games: mine.length, plays, likes, comments: cmts, friends: fr, verified: !!su.verified, badges: B.map(([ic, n, d, ok]) => ({ ic, n, d, ok })) });
   }
   if (p[2] === 'requests') { // "please make me this game" requests
     if (!user) return json(res, 401, { error: '로그인이 필요해요' });
@@ -740,17 +752,23 @@ const server = http.createServer(async (req, res) => {
     }
     if (p[2] === 'coins' && req.method === 'GET') {
       const us = Object.values(db.projects.studio.users);
-      return json(res, 200, { total: us.reduce((n, u) => n + (u.coins || 0), 0), mult: db.settings.coinMult === 2 ? 2 : 1, richest: us.filter(u => u.coins).sort((a, z) => z.coins - a.coins).slice(0, 5).map(u => ({ id: u.id, name: u.name, coins: u.coins })), items: shopList() });
+      return json(res, 200, { sale: saleOf(), total: us.reduce((n, u) => n + (u.coins || 0), 0), mult: db.settings.coinMult === 2 ? 2 : 1, richest: us.filter(u => u.coins).sort((a, z) => z.coins - a.coins).slice(0, 5).map(u => ({ id: u.id, name: u.name, coins: u.coins })), items: shopList() });
     }
     if (p[2] === 'coins' && p[3] === 'grant' && req.method === 'POST') { // give or take coins
       const b = await body(req, 500), su = b && SU(b.uid), n = Math.round(Number(b && b.amount)); if (!su) return json(res, 404, { error: '그 사람을 찾을 수 없어요' }); if (!n || Math.abs(n) > 1000) return json(res, 400, { error: '코인은 -1000~1000개까지예요' });
       const before = su.coins || 0; su.coins = Math.max(0, before + n); (su.cl = su.cl || []).unshift({ at: Date.now(), n: su.coins - before, why: clean(b.reason, 30) || (n > 0 ? '관리자 선물 🎁' : '관리자 조정') }); if (su.cl.length > 30) su.cl.length = 30;
       if (n > 0) notify(su.id, `🪙 관리자가 코인 ${n}개를 선물했어요!`); logEv('admin', `코인 ${n > 0 ? '+' : ''}${n}: ${su.name}`); save(); return json(res, 200, { coins: su.coins });
     }
+    if (p[2] === 'coins' && p[3] === 'grant-all' && req.method === 'POST') { // event gift for everyone
+      const b = await body(req, 500), n = Math.round(Number(b && b.amount)); if (!(n >= 1 && n <= 50)) return json(res, 400, { error: '모두에게는 1~50개까지 줄 수 있어요' });
+      const why = clean(b.reason, 30) || '관리자 선물 🎁'; let c = 0; for (const u of Object.values(db.projects.studio.users)) { if (u.banned) continue; u.coins = (u.coins || 0) + n; (u.cl = u.cl || []).unshift({ at: Date.now(), n, why }); if (u.cl.length > 30) u.cl.length = 30; notify(u.id, `🪙 ${why}: 코인 ${n}개를 받았어요!`); c++; }
+      logEv('admin', `코인 모두에게 +${n} (${c}명)`); save(); return json(res, 200, { users: c });
+    }
     if (p[2] === 'shop' && req.method === 'PUT') { // prices, hide items, coin multiplier
       const b = await body(req, 4e3); if (!b) return json(res, 400, { error: 'invalid json' }); const o = db.settings.shop = db.settings.shop || { off: [], price: {} }, ids = SHOP.map(x => x.id);
       if (Array.isArray(b.off)) o.off = b.off.filter(x => ids.includes(x)); if (b.price && typeof b.price === 'object') for (const [k, v] of Object.entries(b.price)) if (ids.includes(k)) { const n = Math.round(Number(v)); if (n >= 0 && n <= 9999) o.price[k] = n; }
-      if ('mult' in b) db.settings.coinMult = Number(b.mult) === 2 ? 2 : 1; save(); return json(res, 200, { items: shopList(), mult: db.settings.coinMult });
+      if ('sale' in b) o.sale = [20, 50].includes(Number(b.sale)) ? Number(b.sale) : 0;
+      if ('mult' in b) db.settings.coinMult = Number(b.mult) === 2 ? 2 : 1; save(); return json(res, 200, { items: shopList(), mult: db.settings.coinMult, sale: saleOf() });
     }
     if (p[2] === 'news') { // 📰 news posts shown on the home page
       if (req.method === 'GET') return json(res, 200, db.news);
