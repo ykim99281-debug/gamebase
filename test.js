@@ -358,6 +358,27 @@ server.listen(0, async () => {
       assert.equal((await (await fetch(base + '/api/studio/news')).json()).find(x => x.id === n3.id).title, '수정후'); assert.equal((await aj('POST', '/news/' + n3.id + '/edit', { title: '' }))[0], 400); await aj('DELETE', '/news/' + n3.id);
       await aj('PUT', '/settings', { bannerColor: 'red' }); assert.equal((await (await fetch(base + '/api/studio/site')).json()).bannerColor, 'red'); await aj('PUT', '/settings', { bannerColor: 'zzz' }); assert.equal((await (await fetch(base + '/api/studio/site')).json()).bannerColor, '', 'bad color ignored');
       assert.equal((await aj('POST', '/bulk', { filter: 'all', action: 'resetplays' }))[0], 200); }
+    { // 🪙 coins & shop
+      const cj = async (m, p, b, h = bh) => { const r = await fetch(base + '/api/studio' + p, { method: m, headers: h, body: b && JSON.stringify(b) }); return [r.status, await r.json().catch(() => ({}))]; };
+      assert.equal((await cj('GET', '/coins', null, {}))[0], 401);
+      const ci = (await cj('POST', '/checkin', {}))[1]; assert.ok(ci.fresh && ci.coins >= 12, 'check-in pays coins'); assert.equal((await cj('POST', '/checkin', {}))[1].fresh, false, 'once a day');
+      let me2 = (await cj('GET', '/coins'))[1]; const c0 = me2.coins; assert.ok(c0 >= ci.coins, 'balance includes check-in'); assert.ok(me2.items.length >= 10);
+      assert.equal((await cj('POST', '/shop/buy', { id: 'av:💎' }))[0], 400, 'too poor'); assert.equal((await cj('POST', '/shop/buy', { id: 'nope' }))[0], 404);
+      assert.equal((await cj('POST', '/avatar', { e: '👑' }))[0], 400, 'premium avatar locked');
+      assert.equal((await aj('POST', '/coins/grant', { uid: bu.user.id, amount: 100, reason: '테스트' }))[1].coins, c0 + 100); assert.equal((await aj('POST', '/coins/grant', { uid: bu.user.id, amount: 5000 }))[0], 400);
+      assert.equal((await fetch(base + '/api/admin/coins/grant', { method: 'POST', body: '{}' })).status, 401);
+      assert.equal((await cj('POST', '/shop/buy', { id: 'tt:스타' }))[0], 200); assert.equal((await cj('POST', '/shop/buy', { id: 'tt:스타' }))[0], 400, 'no double buy');
+      assert.equal((await cj('POST', '/shop/equip', { id: 'tt:번개손' }))[0], 400, 'cannot equip unowned'); assert.equal((await cj('POST', '/shop/equip', { id: 'tt:스타' }))[1].title, '🌟 스타');
+      assert.equal((await (await fetch(base + '/api/studio/user/' + bu.user.id)).json()).tt, '🌟 스타', 'title on public profile');
+      assert.equal((await cj('POST', '/shop/buy', { id: 'av:👑' }))[0], 200); assert.equal((await cj('POST', '/avatar', { e: '👑' }))[0], 200, 'owned premium avatar');
+      me2 = (await cj('GET', '/coins'))[1]; assert.equal(me2.coins, c0 + 100 - 50 - 60); assert.ok(me2.log.length >= 3);
+      assert.equal((await cj('POST', '/coins/quest', {}))[1].got, 5); assert.equal((await cj('POST', '/coins/quest', {}))[1].got, 0, 'quest once a day');
+      const gl2 = await (await fetch(base + '/api/studio/games')).json(); const before = (await cj('GET', '/coins'))[1].coins; await cj('POST', '/games/' + gl2[1].slug + '/rate', { n: 3 }); await cj('POST', '/games/' + gl2[1].slug + '/rate', { n: 4 });
+      assert.equal((await cj('GET', '/coins'))[1].coins, before + 2, 'first rating only');
+      const ap = (await aj('PUT', '/shop', { price: { 'tt:번개손': 7 }, off: ['tt:🐢'], mult: 2 }))[1]; assert.equal(ap.items.find(x => x.id === 'tt:번개손').price, 7); assert.equal(ap.mult, 2);
+      const b2 = (await cj('GET', '/coins'))[1].coins; await cj('POST', '/coins/quest', {}); await aj('PUT', '/shop', { off: [], price: { 'tt:번개손': 30 }, mult: 1 });
+      const st9 = (await aj('GET', '/coins'))[1]; assert.ok(st9.total > 0 && st9.richest.length >= 1 && st9.items.length >= 10, 'admin coin overview');
+    }
     const sn = (await aj('POST', '/staff', { name: '메모맨' }))[1]; assert.equal((await aj('POST', '/staff/' + sn.id + '/note', { text: '게임 검사' }))[1].note, '게임 검사'); assert.equal((await aj('GET', '/staff'))[1].find(x => x.id === sn.id).note, '게임 검사'); await aj('DELETE', '/staff/' + sn.id);
     await aj('DELETE', '/news/' + nw.id); assert.equal((await (await fetch(base + '/api/studio/news')).json()).length, 0); }
   // admin panel: stats + user management

@@ -70,7 +70,7 @@ const spark=d=>{const m=Math.max(1,...d),c='▁▂▃▄▅▆▇█';return d.m
 let AVL=[];
 async function pickAv(e){try{await call('POST','/avatar',{e});prof()}catch(x){alert(x.message)}}
 async function saveBio(){try{await call('POST','/bio',{text:$('#bioIn').value});$('#bioM').textContent='✅ 저장했어요'}catch(e){$('#bioM').textContent='❌ '+e.message}}
-async function prof(){try{const p=await call('GET','/profile');if(document.activeElement!==$('#bioIn'))$('#bioIn').value=p.bio||'';$('#pname').textContent='· '+(p.avatar||'')+' '+p.name+(p.verified?' ✔':'');
+async function prof(){try{const p=await call('GET','/profile');if(document.activeElement!==$('#bioIn'))$('#bioIn').value=p.bio||'';$('#pname').textContent='· '+(p.avatar||'')+' '+p.name+(p.verified?' ✔':'')+(p.tt?' · '+p.tt:'')+' · 🪙 '+(p.coins||0);
   if(!AVL.length)AVL=await (await fetch('/api/studio/avatars')).json();$('#avs').innerHTML=AVL.map(e=>`<button onclick="pickAv('${e}')" style="width:38px;height:38px;padding:0;margin:0;font-size:20px;background:${e===p.avatar?'#3949ab':'#1f2440'}">${e}</button>`).join('')+`<button onclick="pickAv('')" style="width:auto;padding:0 10px;margin:0;height:38px;font-size:12px">지우기</button>`;
   $('#pstat').innerHTML=`가입 ${p.days}일째 · 🎮 게임 ${p.games}개 · ▶ ${p.plays}번 플레이 · ❤️ ${p.likes}개 받음 · 💬 댓글 ${p.comments}개 · 🤝 친구 ${p.friends}명<br>🏅 배지 ${p.badges.filter(b=>b.ok).length} / ${p.badges.length}<br>🔥 연속 출석 ${p.streak}일 (최고 ${p.bestStreak}일) · <a href="/u.html?id=${p.id}">내 공개 프로필 보기</a>`;
   $('#pbadges').innerHTML=p.badges.map(b=>`<span title="${esc(b.d)}" onclick="alert('${esc(b.n)}: ${esc(b.d)}')" style="padding:6px 10px;border-radius:20px;background:${b.ok?'#2e7d32':'#222744'};opacity:${b.ok?1:.5};font-size:13px">${b.ic} ${esc(b.n)}</span>`).join('')}catch(e){}}

@@ -180,6 +180,14 @@ pre{background:#0b0e1a;padding:8px;border-radius:6px;overflow:auto;max-height:24
 </section>
 
 <!-- 사용자 -->
+<section id="s-coins" hidden>
+ <div class="card"><h3>🪙 코인 현황</h3><div id="cnOv" class="muted">불러오는 중…</div>
+  <div class="row" style="margin-top:8px"><span class="muted">코인 이벤트:</span><select id="cnMult" onchange="saveShop(true)"><option value="1">평소(1배)</option><option value="2">🎉 2배 이벤트</option></select></div></div>
+ <div class="card"><h3>🎁 코인 주기 · 빼기</h3><p class="muted">한 번에 -1000 ~ 1000개까지. 받은 사람에게 알림이 가요. 기록이 남아요.</p>
+  <div class="row"><select id="cnUser"></select><input id="cnAmt" type="number" placeholder="개수 (빼려면 -)" style="max-width:130px"></div><input id="cnWhy" maxlength="30" placeholder="이유 (예: 이벤트 1등)"><button onclick="grantCoin()">주기</button> <span id="cnMsg" class="muted"></span></div>
+ <div class="card"><h3>🛒 상점 관리</h3><p class="muted">가격을 바꾸거나 판매를 멈출 수 있어요. 이미 산 사람은 그대로 써요.</p><div id="cnShop"></div><button onclick="saveShop()" style="margin-top:8px">저장</button> <span id="cnShopM" class="muted"></span></div>
+</section>
+
 <section id="s-users" hidden>
  <div class="card" id="udCard" hidden><button class="alt" onclick="$('#udCard').hidden=true;$('#ulistCard').hidden=false">← 목록</button><div id="udBody" style="margin-top:10px"></div></div>
  <div class="card" id="ulistCard"><h3>👤 가입한 사람 <span class="muted" id="un"></span></h3>
@@ -426,6 +434,12 @@ async function addEvent(){try{await api('/admin/events',{method:'POST',body:JSON
 async function delEvent(id){if(confirm('이 이벤트를 지울까요?')){await api('/admin/events/'+id,{method:'DELETE'});loadEvents()}}
 async function exportCsv(k){try{const r=await fetch('/api/admin/export/'+k,{headers:{'x-admin-key':$('#key').value}});if(!r.ok)throw new Error(r.status);const b=await r.blob(),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='gamebase-'+k+'-'+new Date().toISOString().slice(0,10)+'.csv';a.click();$('#exM').textContent='✅ 받았어요'}catch(e){$('#exM').textContent='❌ 실패 '+e.message}}
 const URS={rude:'😠 못된 말',privacy:'🔒 개인 정보',scary:'😨 무서운 말',etc:'🤔 기타'};
+async function loadCoins(){const c=await api('/admin/coins');$('#cnOv').innerHTML=`돌아다니는 코인 <b>${c.total}</b>개<br>부자 TOP 5: ${c.richest.length?c.richest.map(r=>esc(r.name)+' 🪙'+r.coins).join(' · '):'아직 없어요'}`;$('#cnMult').value=c.mult;
+  const us=await api('/admin/studio/users');$('#cnUser').innerHTML=us.map(u=>`<option value="${esc(u.id)}">${esc(u.name)}</option>`).join('');
+  $('#cnShop').innerHTML='<table>'+c.items.map(i=>`<tr><td>${i.kind==='av'?esc(i.e):'🏷 '+esc(i.e)} ${esc(i.name)}</td><td><input type="number" min="0" max="9999" data-sp="${esc(i.id)}" value="${i.price}" style="width:80px"></td><td><label><input type="checkbox" data-so="${esc(i.id)}" ${i.off?'':'checked'}> 판매</label></td></tr>`).join('')+'</table>'}
+async function grantCoin(){try{const r=await api('/admin/coins/grant',{method:'POST',body:JSON.stringify({uid:$('#cnUser').value,amount:$('#cnAmt').value,reason:$('#cnWhy').value})});$('#cnMsg').textContent='✅ 지금 '+r.coins+'개';$('#cnAmt').value='';loadCoins()}catch(e){$('#cnMsg').textContent='❌ '+e.message}}
+async function saveShop(onlyMult){const price={},off=[];document.querySelectorAll('[data-sp]').forEach(e=>price[e.dataset.sp]=e.value);document.querySelectorAll('[data-so]').forEach(e=>{if(!e.checked)off.push(e.dataset.so)});
+  try{await api('/admin/shop',{method:'PUT',body:JSON.stringify(onlyMult?{mult:$('#cnMult').value}:{price,off,mult:$('#cnMult').value})});$('#cnShopM').textContent='✅ 저장했어요'}catch(e){$('#cnShopM').textContent='❌ '+e.message}}
 async function loadStaff(){const l=await api('/admin/staff');$('#stN').textContent='('+l.length+'명)';
   $('#stList').innerHTML=l.length?'<table>'+l.map(s=>`<tr><td><b>${esc(s.name)}</b> ${s.off?'<b style="color:#ef5350">정지</b>':'<span style="color:#81c784">활동 중</span>'}<br><span class="muted">${s.note?'📝 '+esc(s.note)+' · ':''}오늘 한 일 ${s.acts}번 · 전체 ${s.actsAll}번 · 뽑힌 날 ${ago(s.created)} · 마지막 접속 ${s.last?ago(s.last):'아직 없어요'}</span></td><td style="white-space:nowrap"><button class="alt" onclick="stNote('${s.id}','${esc(s.note||'')}')">📝 메모</button> <button class="alt" onclick="stOff('${s.id}',${!s.off})">${s.off?'다시 켜기':'일시 정지'}</button> <button class="alt" onclick="stReset('${s.id}','${esc(s.name)}')">🔑 새 열쇠</button> <button class="red" onclick="stDel('${s.id}','${esc(s.name)}')">해고</button></td></tr>`).join('')+'</table>':'<span class="muted">아직 직원이 없어요</span>';
   AUD=await api('/admin/audit');drawAudit()}
@@ -487,13 +501,13 @@ const ago=t=>{const d=Date.now()-t,m=d/6e4;return m<1?'방금':m<60?Math.floor(m
 const GROUPS=[
  {id:'status',ic:'📊',name:'현황',d:'대시보드·통계·기록·메모',subs:[['dash','📊 대시보드'],['stats','📈 통계'],['log','📜 활동 기록'],['memo','📝 메모장']]},
  {id:'games',ic:'🕹',name:'게임',d:'승인·숨김·신고·랭킹·요청',subs:[['games','🕹 모든 게임'],['pend','🕑 승인 대기'],['rep','🚩 신고된 게임'],['req','🙋 만들어 달라는 요청'],['rank','🏆 랭킹']]},
- {id:'people',ic:'👥',name:'사람',d:'사용자·사람 신고·검색',subs:[['users','👤 사용자'],['urep','🚩 사람 신고'],['search','🔎 검색'],['staff','👮 직원(어드민)']]},
+ {id:'people',ic:'👥',name:'사람',d:'사용자·사람 신고·검색',subs:[['users','👤 사용자'],['urep','🚩 사람 신고'],['search','🔎 검색'],['coins','🪙 코인·상점'],['staff','👮 직원(어드민)']]},
  {id:'talk',ic:'💬',name:'소통',d:'채팅·공지·이벤트·댓글·자동 메시지',subs:[['chat','💬 채팅·공지'],['banner','📣 배너·팝업'],['events','🎉 이벤트'],['cmts','💬 댓글'],['auto','💌 자동 메시지']]},
  {id:'site',ic:'⚙',name:'사이트 설정',d:'가입·점검·서버 한도',subs:[['site','⚙ 가입·올리기'],['maint','🔧 점검'],['limits','📈 서버 한도']]},
  {id:'safe',ic:'🛡',name:'보안·정리',d:'금지어·IP 차단·청소',subs:[['sec','🛡 보안'],['clean','🧹 정리 도구']]},
  {id:'dev',ic:'🗄',name:'데이터·백업',d:'프로젝트 DB·백업·CSV',subs:[['data','🗄 데이터'],['backup','💾 백업·바로가기']]},
  {id:'help',ic:'📖',name:'도움말·약관',d:'관리자 설명서·이용약관·개인정보',subs:[['guide','📖 설명서'],['legal','📜 약관·방침']]}];
-const SECTIONS=['staff','legal','menu','dash','log','games','rep','users','chat','banner','site','maint','limits','data','backup','rank','stats','search','sec','auto','clean','pend','events','cmts','memo','guide','req','urep'];
+const SECTIONS=['coins','staff','legal','menu','dash','log','games','rep','users','chat','banner','site','maint','limits','data','backup','rank','stats','search','sec','auto','clean','pend','events','cmts','memo','guide','req','urep'];
 let B={};
 const grpOf=k=>GROUPS.find(g=>g.subs.some(s=>s[0]===k));
 const gbadge=g=>g.id==='people'?(B.ureports||0):g.id==='games'?(B.reportedList||0)+(B.pending||0)+(B.requests||0):g.id==='talk'?(B.unread||0)+(B.flagged||0):g.id==='site'&&B.maintenance?'점검 중':0;
@@ -514,7 +528,7 @@ function recentTabs(n){if(n==='menu')return;let l=[];try{l=JSON.parse(localStora
 function drawRecent(){let l=[];try{l=JSON.parse(localStorage.admRecent||'[]')}catch(e){}const nm={};GROUPS.forEach(g=>g.subs.forEach(s=>nm[s[0]]=s[1]));const v=l.filter(x=>nm[x]);$('#menuRecent').innerHTML=v.length?'<span class="muted">🕘 최근:</span>'+v.map(x=>`<button class="alt" style="flex:0 0 auto;padding:5px 10px;font-size:13px" onclick="tab('${x}')">${nm[x]}</button>`).join(''):''}
 function tab(n){recentTabs(n);setTimeout(()=>{drawRecent();tilesGo()},0);TABN=n;for(const k of SECTIONS)$('#s-'+k).hidden=k!==n;
   $('#nav').hidden=n==='menu';if(n==='menu'){renderMenu()}else renderSubs(n);
-  if(n==='dash')loadDash();if(n==='games'){loadGames();loadMod()}if(n==='chat')loadChat();if(n==='users')loadUsers();if(n==='data')loadData();if(n==='site'||n==='maint'||n==='limits'||n==='banner'){loadSet();loadNews()}if(n==='rep')loadRep();if(n==='log')loadLog();if(n==='pend')loadPend();if(n==='events')loadEvents();if(n==='memo')loadMemo();if(n==='req')loadReq();if(n==='staff')loadStaff();if(n==='urep')loadUrep();if(n==='banner'){loadPopup();loadNews()}if(n==='cmts')loadCmts();if(n==='rank')loadRank();if(n==='stats')loadStats();if(n==='search')$('#sq').focus();if(n==='sec')loadSec();if(n==='auto')loadAuto();if(n==='clean')loadClean()}
+  if(n==='dash')loadDash();if(n==='coins')loadCoins();if(n==='games'){loadGames();loadMod()}if(n==='chat')loadChat();if(n==='users')loadUsers();if(n==='data')loadData();if(n==='site'||n==='maint'||n==='limits'||n==='banner'){loadSet();loadNews()}if(n==='rep')loadRep();if(n==='log')loadLog();if(n==='pend')loadPend();if(n==='events')loadEvents();if(n==='memo')loadMemo();if(n==='req')loadReq();if(n==='staff')loadStaff();if(n==='urep')loadUrep();if(n==='banner'){loadPopup();loadNews()}if(n==='cmts')loadCmts();if(n==='rank')loadRank();if(n==='stats')loadStats();if(n==='search')$('#sq').focus();if(n==='sec')loadSec();if(n==='auto')loadAuto();if(n==='clean')loadClean()}
 let ROLE='owner';
 async function setRole(){try{const m=await api('/admin/me');ROLE=m.role;$('#whoami').textContent=m.role==='owner'?'👑 대표 관리자':'👮 '+m.name+' (직원)';
   if(m.role!=='owner'){const g=GROUPS.find(x=>x.id==='people');g.subs=g.subs.filter(s=>s[0]!=='staff')}}catch(e){}}
