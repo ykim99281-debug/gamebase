@@ -333,6 +333,19 @@ server.listen(0, async () => {
   assert.equal((await fetch(base + '/api/admin/stats', { headers: { 'x-admin-key': 'wrong' } })).status, 401);
   const bk2 = await (await fetch(base + '/api/admin/backup', { headers: { 'x-admin-key': 'k' } })).text(); assert.ok(!bk2.includes('"hash"') && !bk2.includes('"staff"'), 'backup excludes staff keys');
   await aj('PUT', '/settings', { banner: '' }); assert.equal((await aj('DELETE', '/staff/' + sf.id))[0], 200);
+  // news, bio, site name, staff note
+  { const nw = (await aj('POST', '/news', { title: '새 소식', text: '안녕' }))[1]; assert.ok(nw.id, 'news posted');
+    const pubn = await (await fetch(base + '/api/studio/news')).json(); assert.equal(pubn[0].title, '새 소식'); assert.equal((await fetch(base + '/api/admin/news', { method: 'POST', body: '{}' })).status, 401);
+    assert.equal((await aj('POST', '/news', { title: '' }))[0], 400);
+    await aj('PUT', '/settings', { siteName: '우리반 게임방', tagline: '환영!' }); const sitej = await (await fetch(base + '/api/studio/site')).json(); assert.equal(sitej.siteName, '우리반 게임방'); assert.equal(sitej.newsId, nw.id);
+    await aj('PUT', '/settings', { siteName: '', tagline: '' });
+    const bu = await (await fetch(base + '/api/studio/auth/signup', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: 'bio@example.test', password: 'pw123456', name: '소개', agree: true }) })).json();
+    const bh = { 'content-type': 'application/json', authorization: 'Bearer ' + bu.token }, bio = async t => (await fetch(base + '/api/studio/bio', { method: 'POST', headers: bh, body: JSON.stringify({ text: t }) })).status;
+    assert.equal(await bio('퍼즐 좋아요'), 200); assert.equal(await bio('내 번호 010-1234-5678'), 400, 'phone blocked'); assert.equal(await bio('http://x.com'), 400, 'links blocked');
+    assert.equal((await (await fetch(base + '/api/studio/profile', { headers: bh })).json()).bio, '퍼즐 좋아요');
+    assert.equal((await (await fetch(base + '/api/studio/user/' + bu.user.id)).json()).bio, '퍼즐 좋아요', 'bio on public profile');
+    const sn = (await aj('POST', '/staff', { name: '메모맨' }))[1]; assert.equal((await aj('POST', '/staff/' + sn.id + '/note', { text: '게임 검사' }))[1].note, '게임 검사'); assert.equal((await aj('GET', '/staff'))[1].find(x => x.id === sn.id).note, '게임 검사'); await aj('DELETE', '/staff/' + sn.id);
+    await aj('DELETE', '/news/' + nw.id); assert.equal((await (await fetch(base + '/api/studio/news')).json()).length, 0); }
   // admin panel: stats + user management
   const st = await (await fetch(base + '/api/admin/stats', { headers: { 'x-admin-key': 'k' } })).json();
   assert.ok(st.users >= 2 && st.games >= 1 && Array.isArray(st.recentUsers), 'dashboard stats');
