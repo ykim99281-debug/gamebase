@@ -55,6 +55,7 @@ const save = () => { clearTimeout(t); t = setTimeout(pool ? flush : () => fs.wri
 async function seedGames() { // bundled starter games: added once; deleting one in admin keeps it deleted
   const dir = path.join(__dirname, 'seed-games'); let meta; try { meta = JSON.parse(fs.readFileSync(path.join(dir, 'meta.json'), 'utf8')); } catch { return; }
   db.seeded = db.seeded || []; const P = db.projects.default;
+  for (const slug of db.seeded) { if (meta[slug]) continue; const [, g] = findGame(slug); if (g && g.owner === 'admin' && g.ownerName === 'GameBase') await dropGame(slug); } // retired bundled games disappear
   for (const [slug, m] of Object.entries(meta)) {
     if (db.seeded.includes(slug)) continue; db.seeded.push(slug); if (findGame(slug)[0]) continue;
     const buf = fs.readFileSync(path.join(dir, slug, 'index.html'));
