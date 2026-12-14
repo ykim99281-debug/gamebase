@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="ko"><head><script>try{if(localStorage.theme==='light')document.documentElement.classList.add('light');if(localStorage.big)document.documentElement.classList.add('big')}catch(e){}</script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!DOCTYPE html><html lang="ko"><head><script>try{if(localStorage.theme==='light')document.documentElement.classList.add('light');if(localStorage.big)document.documentElement.classList.add('big');if(localStorage.compact)document.documentElement.classList.add('compact');if(localStorage.motion)document.documentElement.classList.add('calm');if(localStorage.accent)document.documentElement.setAttribute('data-ac',localStorage.accent)}catch(e){}</script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>GameBase 게임 모음</title><link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#171b2f"><link rel="icon" href="/icon.svg">
 <style>
 [hidden]{display:none!important}
@@ -37,6 +37,11 @@ html.light .ib,html.light .rep{background:#e6e8f5!important;color:#1c1f33!import
 html.light .muted{color:#5c6190}html.light .tag{background:#e6e8f5;color:#3c4075}html.light .menuitem{color:#1c1f33;border-color:#dde0f2}html.light a{color:#00796b}html.light .btn:not(.rep){color:#fff}
 html.big body{zoom:1.14}
 #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#2e7d32;color:#fff;border-radius:20px;padding:10px 18px;z-index:40;display:none;max-width:90%}
+html.compact .grid{grid-template-columns:1fr 1fr}html.compact .card .row .btn.rep{padding:5px 7px}html.compact .card{padding:9px}html.compact .card h3{font-size:14px}
+html.calm *{transition:none!important;animation:none!important;scroll-behavior:auto!important}
+html[data-ac=green] .btn:not(.rep){background:#2e7d32}html[data-ac=orange] .btn:not(.rep){background:#ef6c00}html[data-ac=pink] .btn:not(.rep){background:#d81b60}html[data-ac=teal] .btn:not(.rep){background:#00897b}
+#totop{position:fixed;right:12px;bottom:16px;width:44px;height:44px;border-radius:50%;border:0;background:#3f51b5;color:#fff;font-size:20px;display:none;z-index:6;box-shadow:0 2px 8px #0008}
+#qh{display:flex;gap:6px;flex-wrap:wrap;margin:-4px 0 8px}#qh button{background:#252a4a;color:#cfd3f0;border:0;border-radius:12px;padding:3px 9px;font-size:12px}
 </style></head><body>
 <header><b id="sname">🎮 GameBase</b>
 <a class="ib" href="#" onclick="rqOpen();return false" title="게임 만들어 달라고 부탁하기">🙋</a>
@@ -50,12 +55,14 @@ html.big body{zoom:1.14}
 <div id="topBox" hidden><h2 class="t">🔥 이번 주 인기 TOP 3</h2><div id="top" class="strip"></div></div>
 <div id="crBox" hidden><h2 class="t">🏆 인기 크리에이터 <span class="muted">(이름을 누르면 그 친구 게임만 봐요)</span></h2><div id="cr" class="chips"></div></div>
 <h2 class="t">🕹 모든 게임 <span class="muted" id="cnt"></span></h2>
-<div class="tools"><input id="q" placeholder="🔍 게임·만든 사람 찾기" oninput="PAGE=1;draw()"><select id="sort" onchange="PAGE=1;draw()"><option value="new">최신순</option><option value="hot">인기순 ▶</option><option value="like">좋아요순 ❤️</option><option value="star">별점순 ★</option><option value="name">이름순 가나다</option></select><button class="ib" onclick="rnd()" title="아무 게임이나" style="flex:0 0 auto">🎲</button></div>
-<div id="quest"></div><div id="resume"></div><div id="newrow"></div><div id="cats" class="chips" style="margin-bottom:10px"></div>
+<div class="tools"><input id="q" placeholder="🔍 게임·만든 사람 찾기" oninput="PAGE=1;draw()"><select id="sort" onchange="PAGE=1;draw()"><option value="new">최신순</option><option value="hot">인기순 ▶</option><option value="like">좋아요순 ❤️</option><option value="star">별점순 ★</option><option value="cmt">댓글순 💬</option><option value="rand">랜덤 섞기 🔀</option><option value="name">이름순 가나다</option></select><button class="ib" onclick="rnd()" title="아무 게임이나" style="flex:0 0 auto">🎲</button></div>
+<div id="greet" class="muted" style="margin-bottom:6px"></div><div id="qh"></div><div id="quest"></div><div id="resume"></div><div id="newrow"></div><div id="cats" class="chips" style="margin-bottom:10px"></div>
 <div id="list" class="grid"><p class="muted">불러오는 중…</p></div>
 <div id="more" style="text-align:center;margin-top:12px"></div>
 </main>
 <footer class="muted">이상한 게임은 🚩 신고해 주세요. · <a href="/help.html">📖 설명지</a><br><a href="/terms.html">이용약관</a> · <a href="/privacy.html">개인정보 처리방침</a></footer>
+<button id="totop" onclick="scrollTo({top:0,behavior:'smooth'})" title="맨 위로">⬆</button>
+<div id="myBox" class="mask" hidden onclick="if(event.target===this)hide('myBox')"><div class="sheet bot"><div style="display:flex"><b style="flex:1;font-size:18px">📊 내 놀이 기록</b><a href="#" onclick="hide('myBox');return false">닫기 ✖</a></div><div id="myBody"></div></div></div>
 <div id="toast"></div>
 
 <!-- 메뉴 -->
@@ -63,7 +70,7 @@ html.big body{zoom:1.14}
 <div id="who" class="muted" style="margin-bottom:6px"></div>
 <a class="menuitem" href="/make.html#profile">🏅 내 정보 · 배지 · 프로필 그림</a><a class="menuitem" href="/make.html">🛠 내 게임 올리기 / 고치기</a><a class="menuitem" href="/chat.html">💬 친구 · 채팅</a>
 <a class="menuitem" href="#" onclick="hide('menuBox');rnd();return false">🎲 아무 게임이나 할래!</a><a class="menuitem" href="#" onclick="hide('menuBox');shareSite();return false">📤 친구에게 GameBase 알리기</a><a class="menuitem" href="#" onclick="hide('menuBox');rqOpen();return false">🙋 이런 게임 만들어 주세요</a><a class="menuitem" href="#" onclick="hide('menuBox');tut(0);return false">❓ 튜토리얼 다시 보기</a><a class="menuitem" href="/help.html">📖 설명지</a><a class="menuitem" href="/terms.html">📜 이용약관</a><a class="menuitem" href="/privacy.html">🔒 개인정보 처리방침</a>
-<a class="menuitem" href="#" id="thm" onclick="toggleTheme();return false">🌙 화면 밝게/어둡게</a><a class="menuitem" href="#" id="bigb" onclick="toggleBig();return false">🔠 글자 크게/작게</a>
+<a class="menuitem" href="#" onclick="hide('menuBox');myStats();return false">📊 내 놀이 기록</a><a class="menuitem" href="#" onclick="cycleAccent();return false">🎨 색깔 바꾸기</a><a class="menuitem" href="#" onclick="toggleCompact();return false">🧱 카드 촘촘히/크게</a><a class="menuitem" href="#" onclick="cyclePer();return false">🔢 한 번에 보는 개수</a><a class="menuitem" href="#" onclick="toggleMotion();return false">🐢 움직임 줄이기</a><a class="menuitem" href="#" id="thm" onclick="toggleTheme();return false">🌙 화면 밝게/어둡게</a><a class="menuitem" href="#" id="bigb" onclick="toggleBig();return false">🔠 글자 크게/작게</a>
 <a class="menuitem" id="inout" href="/make.html">🔑 로그인</a></div></div>
 <!-- 알림 -->
 <div id="newsBox" class="mask" hidden onclick="if(event.target===this)hide('newsBox')"><div class="sheet bot"><div style="display:flex"><b style="flex:1;font-size:18px">📰 새소식</b><a href="#" onclick="hide('newsBox');return false">닫기 ✖</a></div><div id="newsList"></div></div></div>
@@ -91,22 +98,24 @@ function toast(t){const e=$('toast');e.textContent=t;e.style.display='block';cle
 const TOK=localStorage.getItem('studio_tok')||'';
 const AH=()=>TOK?{authorization:'Bearer '+TOK,'content-type':'application/json'}:{'content-type':'application/json'};
 const needLogin=m=>{if(confirm(m+'는 로그인해야 해요. 로그인하러 갈까요?'))location.href='/make.html'};
-let ME='',QSTREAK=0;let ALL=[],CAT='',CATS=[],LIKED=[],FAVS=[],PICK='',PAGE=1;const PER=12;
+let ME='',QSTREAK=0;let ALL=[],CAT='',CATS=[],LIKED=[],FAVS=[],PICK='',PAGE=1;let PER=+localStorage.per||12;const SEED=Math.random(),FOL=()=>{try{return JSON.parse(localStorage.fol||'[]')}catch(e){return []}};
 const REC=()=>JSON.parse(localStorage.recent||'[]');
 
 // ---------- 목록 ----------
-function chips(){$('cats').innerHTML=['',...CATS,'❤️ 내 좋아요','⭐ 보관함','🕒 최근','🌟 별점 높은','💎 숨은 게임','🛠 내 게임'].map(c=>{const n=CATS.includes(c)?' '+ALL.filter(g=>g.cat===c).length:'';return `<button class="btn sm${c===CAT?'':' rep'}" onclick="setCat('${c}')">${c||'전체'}${n}</button>`}).join('')}
+function chips(){$('cats').innerHTML=['',...CATS,'❤️ 내 좋아요','⭐ 보관함','🕒 최근','🆕 이번 주','🌟 별점 높은','💎 숨은 게임','👥 팔로우','🛠 내 게임'].map(c=>{const n=CATS.includes(c)?' '+ALL.filter(g=>g.cat===c).length:'';return `<button class="btn sm${c===CAT?'':' rep'}" onclick="setCat('${c}')">${c||'전체'}${n}</button>`}).join('')}
 function setCat(c){CAT=c;PAGE=1;chips();draw();questBar()}
 function ago0(t){const d=Math.floor((Date.now()-t)/864e5);return d<1?'오늘 · ':d<30?d+'일 전 · ':''}
 function card(g){const mine=LIKED.includes(g.slug);
-  return `<div class="card"><h3>${g.featured?'⭐ ':''}${Date.now()-g.created<2592e5?'🆕 ':''}${esc(g.name)}</h3>${g.desc?`<div>${esc(g.desc)}</div>`:''}
-  <span class="muted">${ago0(g.created)}${g.cat?`<span class="tag">${esc(g.cat)}</span> `:''}${g.av?esc(g.av)+' ':''}<a href="${g.uid?'/u.html?id='+esc(g.uid):'#'}">${esc(g.by||'-')}</a>${g.ver?' <span class="ver" title="인증 크리에이터">✔</span>':''} · ▶ ${g.plays}회</span>
+  return `<div class="card"><h3>${REC().includes(g.slug)?'✅ ':''}${g.featured?'⭐ ':''}${Date.now()-g.created<2592e5?'🆕 ':''}${esc(g.name)}</h3>${g.desc?`<div>${esc(g.desc)}</div>`:''}
+  <span class="muted">${ago0(g.created)}${g.cat?`<span class="tag">${esc(g.cat)}</span> `:''}${g.av?esc(g.av)+' ':''}<a href="${g.uid?'/u.html?id='+esc(g.uid):'#'}">${esc(g.by||'-')}</a>${g.uid&&g.uid!==ME?` <a href="#" onclick="follow('${esc(g.uid)}');return false" style="font-size:12px">${FOL().includes(g.uid)?'✔팔로우중':'➕팔로우'}</a>`:''}${g.uid&&g.uid===ME?' <a href="/make.html" style="font-size:12px">✏ 내 게임 고치기</a>':''}${g.ver?' <span class="ver" title="인증 크리에이터">✔</span>':''} · ▶ ${g.plays}회</span>
   <div class="row"><a class="btn" href="/g/${esc(g.slug)}/" onclick="seen('${esc(g.slug)}')">▶ 하기</a><button class="btn rep" onclick="rateOpen('${esc(g.slug)}','${esc(g.name)}')" title="별점">${g.rn?'★'+g.rate:'☆ 별점'}</button><button class="btn rep" onclick="like('${esc(g.slug)}')">${mine?'❤️':'🤍'} ${g.likes}</button><button class="btn rep" onclick="fav('${esc(g.slug)}')" title="보관함">${FAVS.includes(g.slug)?'⭐':'☆'}</button><button class="btn rep" onclick="cm('${esc(g.slug)}','${esc(g.name)}')">💬 ${g.comments}</button><button class="btn rep" onclick="share('${esc(g.slug)}','${esc(g.name)}')">🔗</button><button class="btn rep" onclick="rep('${esc(g.slug)}','${esc(g.name)}')">🚩</button></div></div>`}
+function hsh(s){let h=SEED*1e3;for(const c of s)h=(h*31+c.charCodeAt(0))%1e6;return h}
+function follow(u){const f=FOL(),k=f.indexOf(u);if(k>=0)f.splice(k,1);else f.push(u);localStorage.fol=JSON.stringify(f.slice(-50));toast(k>=0?'팔로우를 취소했어요':'👥 팔로우했어요! 칩에서 모아봐요');draw()}
 function draw(){const q=$('q').value.trim().toLowerCase(),so=$('sort').value,rec=REC();
-  const gs=ALL.filter(g=>(!CAT||(CAT==='❤️ 내 좋아요'?LIKED.includes(g.slug):CAT==='⭐ 보관함'?FAVS.includes(g.slug):CAT==='🕒 최근'?rec.includes(g.slug):CAT==='🌟 별점 높은'?g.rn>0&&g.rate>=4:CAT==='💎 숨은 게임'?g.plays<10:CAT==='🛠 내 게임'?(ME&&g.uid===ME):g.cat===CAT))&&(!q||(g.name+' '+(g.by||'')+' '+(g.desc||'')).toLowerCase().includes(q)));
-  if(CAT==='🕒 최근')gs.sort((a,b)=>rec.indexOf(a.slug)-rec.indexOf(b.slug));else if(so==='star')gs.sort((a,b)=>b.rate-a.rate||b.rn-a.rn);else if(so==='name')gs.sort((a,b)=>a.name.localeCompare(b.name,'ko'));else if(so==='hot')gs.sort((a,b)=>b.plays-a.plays);else if(so==='like')gs.sort((a,b)=>b.likes-a.likes||b.plays-a.plays);
-  $('cnt').textContent='('+gs.length+'개)';
-  $('list').innerHTML=gs.length?gs.slice(0,PAGE*PER).map(card).join(''):'<p class="muted">'+(ALL.length?(CAT||q?'찾는 게임이 없어요. 다른 말로 찾아봐요!':''):'아직 게임이 없어요. 첫 번째 게임을 올려 보세요!')+'</p>';
+  const gs=ALL.filter(g=>(!CAT||(CAT==='❤️ 내 좋아요'?LIKED.includes(g.slug):CAT==='⭐ 보관함'?FAVS.includes(g.slug):CAT==='🕒 최근'?rec.includes(g.slug):CAT==='🆕 이번 주'?Date.now()-g.created<6048e5:CAT==='👥 팔로우'?FOL().includes(g.uid):CAT==='🌟 별점 높은'?g.rn>0&&g.rate>=4:CAT==='💎 숨은 게임'?g.plays<10:CAT==='🛠 내 게임'?(ME&&g.uid===ME):g.cat===CAT))&&(!q||(g.name+' '+(g.by||'')+' '+(g.desc||'')).toLowerCase().includes(q)));
+  if(CAT==='🕒 최근')gs.sort((a,b)=>rec.indexOf(a.slug)-rec.indexOf(b.slug));else if(so==='star')gs.sort((a,b)=>b.rate-a.rate||b.rn-a.rn);else if(so==='cmt')gs.sort((a,b)=>b.comments-a.comments);else if(so==='rand')gs.sort((a,b)=>hsh(a.slug)-hsh(b.slug));else if(so==='name')gs.sort((a,b)=>a.name.localeCompare(b.name,'ko'));else if(so==='hot')gs.sort((a,b)=>b.plays-a.plays);else if(so==='like')gs.sort((a,b)=>b.likes-a.likes||b.plays-a.plays);
+  $('cnt').textContent='('+gs.length+'개)'+(q?' · 「'+q+'」 검색 결과':'');if(q)saveQ(q);
+  $('list').innerHTML=gs.length?gs.slice(0,PAGE*PER).map(card).join(''):'<p class="muted">'+(ALL.length?(CAT||q?(CAT==='👥 팔로우'?'아직 팔로우한 친구가 없어요. 카드의 ➕팔로우를 눌러봐요!':CAT==='🛠 내 게임'?'올린 게임이 없어요. ☰ 메뉴에서 올려봐요!':'찾는 게임이 없어요. 🎲 아무 게임이나 해볼까요? ☰ 메뉴에 있어요!'):''):'아직 게임이 없어요. 첫 번째 게임을 올려 보세요!')+'</p>';
   $('more').innerHTML=gs.length>PAGE*PER?`<button class="btn" onclick="PAGE++;draw()">더 보기 (${gs.length-PAGE*PER}개 남음)</button>`:'';
   drawTop()}
 function drawTop(){
@@ -186,7 +195,7 @@ function toggleBig(){const b=document.documentElement.classList.toggle('big');if
 if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
 if(TOK){$('who').textContent='👤 '+(localStorage.getItem('studio_name')||'로그인됨');$('inout').textContent='🚪 로그아웃';$('inout').onclick=e=>{e.preventDefault();localStorage.removeItem('studio_tok');location.reload()};$('inout').removeAttribute('href');$('inout').style.cursor='pointer'}
 else $('who').textContent='로그인하면 좋아요·댓글·게임 올리기를 할 수 있어요';
-fetch('/api/studio/site').then(r=>r.json()).then(s=>{if(s.siteName){$('sname').textContent='🎮 '+s.siteName;document.title=s.siteName}if(s.tagline)$('sub')&&($('sub').textContent=s.tagline);if(s.newsId&&+localStorage.newsSeen!==s.newsId){$('nwb').textContent='N';$('nwb').style.display='block'}CATS=s.cats||[];PICK=s.pick||'';draw();chips();if(s.banner){$('banner').textContent='📣 '+s.banner;$('banner').hidden=false}
+fetch('/api/studio/site').then(r=>r.json()).then(s=>{if(s.siteName){$('sname').textContent='🎮 '+s.siteName;document.title=s.siteName}if(s.tagline)$('sub')&&($('sub').textContent=s.tagline);if(s.newsId&&+localStorage.newsSeen!==s.newsId){$('nwb').textContent='N';$('nwb').style.display='block'}CATS=s.cats||[];PICK=s.pick||'';draw();chips();if(s.banner){$('banner').textContent='📣 '+s.banner;$('banner').hidden=false;$('banner').style.background={blue:'#1a3a5c',green:'#1b3a2a',red:'#5c1a1a'}[s.bannerColor]||'#4e342e'}
   if(s.popup&&localStorage.popSeen!==s.popup&&localStorage.tutDone){$('popT').textContent=s.popup;show('popBox');localStorage.popSeen=s.popup}}).catch(()=>chips());
 fetch('/api/studio/events').then(r=>r.json()).then(es=>{$('events').innerHTML=(es||[]).map(e=>`<div style="background:#1b3a2a;border-radius:12px;padding:12px 14px;margin-bottom:10px"><b>🎉 ${esc(e.title)}</b>${e.text?`<div>${esc(e.text)}</div>`:''}${e.slug?`<a class="btn sm" href="/g/${esc(e.slug)}/" style="margin-top:6px">▶ 참여하기</a>`:''}</div>`).join('')}).catch(()=>{});
 if(TOK){fetch('/api/studio/favs',{headers:AH()}).then(r=>r.json()).then(l=>{FAVS=Array.isArray(l)?l:[];draw()}).catch(()=>{});
@@ -196,4 +205,4 @@ if(TOK)fetch('/api/studio/me',{headers:AH()}).then(r=>r.json()).then(j=>{ME=j.id
 if(TOK)fetch('/api/studio/liked',{headers:AH()}).then(r=>r.json()).then(l=>{LIKED=Array.isArray(l)?l:[];draw()}).catch(()=>{});
 load();
 (async()=>{if(!TOK)return;try{const r=await fetch('/api/studio/chat/inbox',{headers:AH()});if(!r.ok)return;const j=await r.json();if(j.unread){$('cb').textContent=j.unread>99?'99+':j.unread;$('cb').style.display='block'}}catch(e){}})();
-</script></body></html>
+</script><script src="/extras.js"></script></body></html>

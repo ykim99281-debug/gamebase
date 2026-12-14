@@ -354,6 +354,10 @@ server.listen(0, async () => {
       for (const x of (await aj('GET', '/news'))[1]) await aj('DELETE', '/news/' + x.id);
       assert.equal((await aj('POST', '/allgames/' + g0.slug + '/resetplays'))[0], 200); assert.equal((await (await fetch(base + '/api/studio/games')).json()).find(g => g.slug === g0.slug).plays, 0);
       assert.ok(typeof (await aj('GET', '/stats'))[1].uptime === 'number', 'uptime in stats'); }
+    { const n3 = (await aj('POST', '/news', { title: '수정전', text: 'a' }))[1]; assert.equal((await aj('POST', '/news/' + n3.id + '/edit', { title: '수정후', text: 'b' }))[0], 200);
+      assert.equal((await (await fetch(base + '/api/studio/news')).json()).find(x => x.id === n3.id).title, '수정후'); assert.equal((await aj('POST', '/news/' + n3.id + '/edit', { title: '' }))[0], 400); await aj('DELETE', '/news/' + n3.id);
+      await aj('PUT', '/settings', { bannerColor: 'red' }); assert.equal((await (await fetch(base + '/api/studio/site')).json()).bannerColor, 'red'); await aj('PUT', '/settings', { bannerColor: 'zzz' }); assert.equal((await (await fetch(base + '/api/studio/site')).json()).bannerColor, '', 'bad color ignored');
+      assert.equal((await aj('POST', '/bulk', { filter: 'all', action: 'resetplays' }))[0], 200); }
     const sn = (await aj('POST', '/staff', { name: '메모맨' }))[1]; assert.equal((await aj('POST', '/staff/' + sn.id + '/note', { text: '게임 검사' }))[1].note, '게임 검사'); assert.equal((await aj('GET', '/staff'))[1].find(x => x.id === sn.id).note, '게임 검사'); await aj('DELETE', '/staff/' + sn.id);
     await aj('DELETE', '/news/' + nw.id); assert.equal((await (await fetch(base + '/api/studio/news')).json()).length, 0); }
   // admin panel: stats + user management

@@ -36,7 +36,7 @@ async function loadState() {
   }
   if (!db.projects.default) newProject('default', 'default');
   if (!db.projects.studio) newProject('studio', 'studio'); // accounts of people who upload games
-  db.settings = { signupOpen: true, uploadOpen: true, banner: '', maintenance: false, maintMsg: '', maxUserGames: 3, maxUserGameMB: 6, maxChatFileMB: 3, badWords: [], blockedIps: [], requireApproval: false, commentsOpen: true, reportLimit: 3, popup: '', adminNotes: '', inviteCode: '', cats: [], pick: '', welcomeMsg: '', siteName: '', tagline: '', quickReplies: [], msgPerMin: 20, uploadsPerHour: 10, ipRate: 300, ...(db.settings || {}) };
+  db.settings = { signupOpen: true, uploadOpen: true, banner: '', maintenance: false, maintMsg: '', maxUserGames: 3, maxUserGameMB: 6, maxChatFileMB: 3, badWords: [], blockedIps: [], requireApproval: false, commentsOpen: true, reportLimit: 3, popup: '', adminNotes: '', inviteCode: '', cats: [], pick: '', welcomeMsg: '', siteName: '', tagline: '', bannerColor: '', quickReplies: [], msgPerMin: 20, uploadsPerHour: 10, ipRate: 300, ...(db.settings || {}) };
   db.log = db.log || []; db.stats = db.stats || {}; db.events = db.events || []; db.comments = db.comments || {}; db.requests = db.requests || []; db.ureports = db.ureports || []; db.staff = db.staff || []; db.audit = db.audit || []; db.notifs = db.notifs || {}; db.news = db.news || [];
   db.chat = { codes: {}, friends: {}, reqs: [], msgs: {}, blocks: {}, read: {}, bc: [], ...(db.chat || {}) };
   db.chat.files = db.chat.files || {};
@@ -440,7 +440,7 @@ async function studio(req, res, p, admin, ip) {
   if (user) { const su = SU(user.uid); if (Date.now() - (su.last || 0) > 3e5) { su.last = Date.now(); save(); } }
   if (user && SU(user.uid).banned && (req.method !== 'GET' || p[2] === 'chat' || p[2] === 'mine')) return json(res, 403, { error: '정지된 계정이에요' });
   if (p[2] === 'events' && req.method === 'GET') { const n = Date.now(); return json(res, 200, db.events.filter(e => e.start <= n && n <= e.end).map(({ id, title, text, slug, end }) => ({ id, title, text, slug, end }))); }
-  if (p[2] === 'site' && req.method === 'GET') return json(res, 200, { siteName: db.settings.siteName || '', tagline: db.settings.tagline || '', newsId: Math.max(0, ...db.news.map(n => n.id)), cats: cats(), pick: db.settings.pick || '', popup: db.settings.popup || '', invite: !!db.settings.inviteCode, banner: db.settings.banner, signupOpen: db.settings.signupOpen, uploadOpen: db.settings.uploadOpen, maintenance: db.settings.maintenance });
+  if (p[2] === 'site' && req.method === 'GET') return json(res, 200, { bannerColor: db.settings.bannerColor || '', siteName: db.settings.siteName || '', tagline: db.settings.tagline || '', newsId: Math.max(0, ...db.news.map(n => n.id)), cats: cats(), pick: db.settings.pick || '', popup: db.settings.popup || '', invite: !!db.settings.inviteCode, banner: db.settings.banner, signupOpen: db.settings.signupOpen, uploadOpen: db.settings.uploadOpen, maintenance: db.settings.maintenance });
   if (p[2] === 'chat') return chat(req, res, p, user, ip);
   const live = () => Object.values(db.projects).flatMap(P => Object.values(P.games || {})).filter(g => g.listed && !g.hidden);
   const pubGame = s => { const [, g] = findGame(s); return g && g.listed && !g.hidden ? g : null; };
@@ -674,7 +674,7 @@ const server = http.createServer(async (req, res) => {
   if (p[1] === 'admin' && p[2] === 'settings') {
     if (!admin) return json(res, 401, { error: 'admin key required' });
     if (req.method === 'PUT') { const nb = await body(req, 1e4); if (!nb || nb.__tooBig) return json(res, 400, { error: 'invalid json' });
-      if ('signupOpen' in nb) db.settings.signupOpen = !!nb.signupOpen; if ('uploadOpen' in nb) db.settings.uploadOpen = !!nb.uploadOpen; if ('requireApproval' in nb) db.settings.requireApproval = !!nb.requireApproval; if ('inviteCode' in nb) db.settings.inviteCode = clean(nb.inviteCode, 20); if ('siteName' in nb) db.settings.siteName = clean(nb.siteName, 20); if ('tagline' in nb) db.settings.tagline = clean(nb.tagline, 60); if ('popup' in nb) db.settings.popup = clean(nb.popup, 200); if ('adminNotes' in nb) db.settings.adminNotes = String(nb.adminNotes || '').slice(0, 3000); if ('commentsOpen' in nb) db.settings.commentsOpen = !!nb.commentsOpen; if ('banner' in nb) db.settings.banner = clean(nb.banner, 200);
+      if ('signupOpen' in nb) db.settings.signupOpen = !!nb.signupOpen; if ('uploadOpen' in nb) db.settings.uploadOpen = !!nb.uploadOpen; if ('requireApproval' in nb) db.settings.requireApproval = !!nb.requireApproval; if ('inviteCode' in nb) db.settings.inviteCode = clean(nb.inviteCode, 20); if ('bannerColor' in nb) db.settings.bannerColor = ['', 'blue', 'green', 'red'].includes(nb.bannerColor) ? nb.bannerColor : ''; if ('siteName' in nb) db.settings.siteName = clean(nb.siteName, 20); if ('tagline' in nb) db.settings.tagline = clean(nb.tagline, 60); if ('popup' in nb) db.settings.popup = clean(nb.popup, 200); if ('adminNotes' in nb) db.settings.adminNotes = String(nb.adminNotes || '').slice(0, 3000); if ('commentsOpen' in nb) db.settings.commentsOpen = !!nb.commentsOpen; if ('banner' in nb) db.settings.banner = clean(nb.banner, 200);
       if ('maintenance' in nb && !!nb.maintenance !== db.settings.maintenance) { db.settings.maintenance = !!nb.maintenance; logEv('admin', '점검 모드 ' + (db.settings.maintenance ? '켬' : '끔')); }
       if ('maintMsg' in nb) db.settings.maintMsg = clean(nb.maintMsg, 200);
       const num = (k, lo, hi) => { if (k in nb) { const v = Math.round(+nb[k]); if (v >= lo && v <= hi) db.settings[k] = v; } };
@@ -709,17 +709,18 @@ const server = http.createServer(async (req, res) => {
       if (req.method === 'GET') return json(res, 200, db.news);
       if (req.method === 'POST' && !p[3]) { const b = await body(req, 4e3); const title = clean(b && b.title, 40), text = clean(b && b.text, 600); if (!title) return json(res, 400, { error: '제목을 써 주세요' });
         if (db.news.length >= 50) db.news.pop(); const id = (Math.max(0, ...db.news.map(n => n.id)) || 0) + 1; db.news.unshift({ id, at: Date.now(), title, text, by: actor.name, pin: false }); db.news.sort((a, z) => (z.pin ? 1 : 0) - (a.pin ? 1 : 0) || z.at - a.at); logEv('admin', `새소식: ${title}`); save(); return json(res, 201, { id }); }
+      if (req.method === 'POST' && p[3] && p[4] === 'edit') { const n = db.news.find(x => String(x.id) === p[3]); if (!n) return json(res, 404, { error: 'not found' }); const b = await body(req, 4e3), t = clean(b && b.title, 40); if (!t) return json(res, 400, { error: '제목을 써 주세요' }); n.title = t; n.text = clean(b.text, 600); save(); return json(res, 200, { ok: true }); }
       if (req.method === 'POST' && p[3] && p[4] === 'pin') { const n = db.news.find(x => String(x.id) === p[3]); if (!n) return json(res, 404, { error: 'not found' }); n.pin = !n.pin; db.news.sort((a, z) => (z.pin ? 1 : 0) - (a.pin ? 1 : 0) || z.at - a.at); save(); return json(res, 200, { pin: n.pin }); }
       if (req.method === 'DELETE' && p[3]) { db.news = db.news.filter(n => String(n.id) !== p[3]); save(); return json(res, 200, { ok: true }); }
     }
     if (p[2] === 'bulk' && req.method === 'POST') { // one action on many games: filter = all | nocat | cat:<name> | pending-free
       const b = await body(req, 1e4); if (!b || b.__tooBig) return json(res, 400, { error: 'invalid json' });
-      const f = String(b.filter || 'all'), act = String(b.action || ''); if (!['hide', 'show', 'feature', 'unfeature', 'cat'].includes(act)) return json(res, 400, { error: '할 일을 골라요' });
+      const f = String(b.filter || 'all'), act = String(b.action || ''); if (!['hide', 'show', 'feature', 'unfeature', 'cat', 'resetplays'].includes(act)) return json(res, 400, { error: '할 일을 골라요' });
       if (act === 'cat' && !cats().includes(b.cat)) return json(res, 400, { error: '카테고리를 골라요' });
       let n = 0;
       for (const P2 of Object.values(db.projects)) for (const g of Object.values(P2.games || {})) {
         if (g.pending) continue; if (f === 'nocat' ? g.cat : f.startsWith('cat:') ? g.cat !== f.slice(4) : f !== 'all') continue;
-        if (act === 'hide') g.hidden = true; else if (act === 'show') g.hidden = false; else if (act === 'feature') g.featured = true; else if (act === 'unfeature') g.featured = false; else g.cat = b.cat; n++;
+        if (act === 'hide') g.hidden = true; else if (act === 'show') g.hidden = false; else if (act === 'feature') g.featured = true; else if (act === 'unfeature') g.featured = false; else if (act === 'resetplays') { g.plays = 0; g.pd = {}; } else g.cat = b.cat; n++;
       }
       logEv('admin', `게임 한꺼번에 처리(${act}) ${n}개`); save(); return json(res, 200, { changed: n });
     }
