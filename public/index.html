@@ -50,7 +50,7 @@ html.big body{zoom:1.14}
 <div id="topBox" hidden><h2 class="t">🔥 이번 주 인기 TOP 3</h2><div id="top" class="strip"></div></div>
 <div id="crBox" hidden><h2 class="t">🏆 인기 크리에이터 <span class="muted">(이름을 누르면 그 친구 게임만 봐요)</span></h2><div id="cr" class="chips"></div></div>
 <h2 class="t">🕹 모든 게임 <span class="muted" id="cnt"></span></h2>
-<div class="tools"><input id="q" placeholder="🔍 게임·만든 사람 찾기" oninput="PAGE=1;draw()"><select id="sort" onchange="PAGE=1;draw()"><option value="new">최신순</option><option value="hot">인기순 ▶</option><option value="like">좋아요순 ❤️</option><option value="name">이름순 가나다</option></select><button class="ib" onclick="rnd()" title="아무 게임이나" style="flex:0 0 auto">🎲</button></div>
+<div class="tools"><input id="q" placeholder="🔍 게임·만든 사람 찾기" oninput="PAGE=1;draw()"><select id="sort" onchange="PAGE=1;draw()"><option value="new">최신순</option><option value="hot">인기순 ▶</option><option value="like">좋아요순 ❤️</option><option value="star">별점순 ★</option><option value="name">이름순 가나다</option></select><button class="ib" onclick="rnd()" title="아무 게임이나" style="flex:0 0 auto">🎲</button></div>
 <div id="quest"></div><div id="resume"></div><div id="newrow"></div><div id="cats" class="chips" style="margin-bottom:10px"></div>
 <div id="list" class="grid"><p class="muted">불러오는 중…</p></div>
 <div id="more" style="text-align:center;margin-top:12px"></div>
@@ -67,6 +67,7 @@ html.big body{zoom:1.14}
 <a class="menuitem" id="inout" href="/make.html">🔑 로그인</a></div></div>
 <!-- 알림 -->
 <div id="newsBox" class="mask" hidden onclick="if(event.target===this)hide('newsBox')"><div class="sheet bot"><div style="display:flex"><b style="flex:1;font-size:18px">📰 새소식</b><a href="#" onclick="hide('newsBox');return false">닫기 ✖</a></div><div id="newsList"></div></div></div>
+<div id="rateBox" class="mask" hidden onclick="if(event.target===this)hide('rateBox')"><div class="sheet bot" style="text-align:center"><b id="rateT" style="font-size:18px"></b><div style="font-size:42px;margin:14px"><a href="#" onclick="rate(1);return false" style="text-decoration:none">☆</a> <a href="#" onclick="rate(2);return false" style="text-decoration:none">☆</a> <a href="#" onclick="rate(3);return false" style="text-decoration:none">☆</a> <a href="#" onclick="rate(4);return false" style="text-decoration:none">☆</a> <a href="#" onclick="rate(5);return false" style="text-decoration:none">☆</a> </div><a href="#" onclick="hide('rateBox');return false">닫기</a></div></div>
 <div id="ntBox" class="mask" hidden onclick="if(event.target===this)hide('ntBox')"><div class="sheet bot"><div style="display:flex"><b style="flex:1">🔔 알림</b><a href="#" onclick="hide('ntBox');return false">닫기 ✖</a></div><div id="ntList"></div></div></div>
 <!-- 댓글 -->
 <div id="cmBox" class="mask" hidden onclick="if(event.target===this)hide('cmBox')"><div class="sheet bot"><div style="display:flex"><b id="cmT" style="flex:1"></b><a href="#" onclick="hide('cmBox');return false">닫기 ✖</a></div><div id="cmList"></div>
@@ -100,10 +101,10 @@ function ago0(t){const d=Math.floor((Date.now()-t)/864e5);return d<1?'오늘 · 
 function card(g){const mine=LIKED.includes(g.slug);
   return `<div class="card"><h3>${g.featured?'⭐ ':''}${Date.now()-g.created<2592e5?'🆕 ':''}${esc(g.name)}</h3>${g.desc?`<div>${esc(g.desc)}</div>`:''}
   <span class="muted">${ago0(g.created)}${g.cat?`<span class="tag">${esc(g.cat)}</span> `:''}${g.av?esc(g.av)+' ':''}<a href="${g.uid?'/u.html?id='+esc(g.uid):'#'}">${esc(g.by||'-')}</a>${g.ver?' <span class="ver" title="인증 크리에이터">✔</span>':''} · ▶ ${g.plays}회</span>
-  <div class="row"><a class="btn" href="/g/${esc(g.slug)}/" onclick="seen('${esc(g.slug)}')">▶ 하기</a><button class="btn rep" onclick="like('${esc(g.slug)}')">${mine?'❤️':'🤍'} ${g.likes}</button><button class="btn rep" onclick="fav('${esc(g.slug)}')" title="보관함">${FAVS.includes(g.slug)?'⭐':'☆'}</button><button class="btn rep" onclick="cm('${esc(g.slug)}','${esc(g.name)}')">💬 ${g.comments}</button><button class="btn rep" onclick="share('${esc(g.slug)}','${esc(g.name)}')">🔗</button><button class="btn rep" onclick="rep('${esc(g.slug)}','${esc(g.name)}')">🚩</button></div></div>`}
+  <div class="row"><a class="btn" href="/g/${esc(g.slug)}/" onclick="seen('${esc(g.slug)}')">▶ 하기</a><button class="btn rep" onclick="rateOpen('${esc(g.slug)}','${esc(g.name)}')" title="별점">${g.rn?'★'+g.rate:'☆ 별점'}</button><button class="btn rep" onclick="like('${esc(g.slug)}')">${mine?'❤️':'🤍'} ${g.likes}</button><button class="btn rep" onclick="fav('${esc(g.slug)}')" title="보관함">${FAVS.includes(g.slug)?'⭐':'☆'}</button><button class="btn rep" onclick="cm('${esc(g.slug)}','${esc(g.name)}')">💬 ${g.comments}</button><button class="btn rep" onclick="share('${esc(g.slug)}','${esc(g.name)}')">🔗</button><button class="btn rep" onclick="rep('${esc(g.slug)}','${esc(g.name)}')">🚩</button></div></div>`}
 function draw(){const q=$('q').value.trim().toLowerCase(),so=$('sort').value,rec=REC();
   const gs=ALL.filter(g=>(!CAT||(CAT==='❤️ 내 좋아요'?LIKED.includes(g.slug):CAT==='⭐ 보관함'?FAVS.includes(g.slug):CAT==='🕒 최근'?rec.includes(g.slug):g.cat===CAT))&&(!q||(g.name+' '+(g.by||'')+' '+(g.desc||'')).toLowerCase().includes(q)));
-  if(CAT==='🕒 최근')gs.sort((a,b)=>rec.indexOf(a.slug)-rec.indexOf(b.slug));else if(so==='name')gs.sort((a,b)=>a.name.localeCompare(b.name,'ko'));else if(so==='hot')gs.sort((a,b)=>b.plays-a.plays);else if(so==='like')gs.sort((a,b)=>b.likes-a.likes||b.plays-a.plays);
+  if(CAT==='🕒 최근')gs.sort((a,b)=>rec.indexOf(a.slug)-rec.indexOf(b.slug));else if(so==='star')gs.sort((a,b)=>b.rate-a.rate||b.rn-a.rn);else if(so==='name')gs.sort((a,b)=>a.name.localeCompare(b.name,'ko'));else if(so==='hot')gs.sort((a,b)=>b.plays-a.plays);else if(so==='like')gs.sort((a,b)=>b.likes-a.likes||b.plays-a.plays);
   $('cnt').textContent='('+gs.length+'개)';
   $('list').innerHTML=gs.length?gs.slice(0,PAGE*PER).map(card).join(''):'<p class="muted">'+(ALL.length?(CAT||q?'찾는 게임이 없어요. 다른 말로 찾아봐요!':''):'아직 게임이 없어요. 첫 번째 게임을 올려 보세요!')+'</p>';
   $('more').innerHTML=gs.length>PAGE*PER?`<button class="btn" onclick="PAGE++;draw()">더 보기 (${gs.length-PAGE*PER}개 남음)</button>`:'';
@@ -135,6 +136,8 @@ async function like(s){if(!TOK)return needLogin('좋아요');
   const j=await r.json();LIKED=LIKED.filter(x=>x!==s);if(j.liked)LIKED.push(s);ALL.find(g=>g.slug===s).likes=j.likes;draw()}
 async function fav(s){if(!TOK)return needLogin('보관함');const r=await fetch('/api/studio/favs/'+s,{method:'POST',headers:AH(),body:'{}'});const j=await r.json();if(!r.ok){toast(j.error||'안 됐어요');return}FAVS=FAVS.filter(x=>x!==s);if(j.fav)FAVS.push(s);toast(j.fav?'⭐ 보관함에 넣었어요':'보관함에서 뺐어요');draw()}
 // ---------- 알림 ----------
+let RSLUG='';function rateOpen(s,n){if(!TOK)return needLogin('별점');RSLUG=s;$('rateT').textContent='⭐ '+n+' 별점 주기';show('rateBox')}
+async function rate(n){const r=await fetch('/api/studio/games/'+RSLUG+'/rate',{method:'POST',headers:AH(),body:JSON.stringify({n})});const j=await r.json().catch(()=>({}));hide('rateBox');if(!r.ok)return toast(j.error||'안 됐어요');toast('★'.repeat(n)+' 고마워요!');const g=ALL.find(x=>x.slug===RSLUG);if(g){g.rate=j.rate;g.rn=j.rn;draw()}}
 async function newsOpen(){show('newsBox');const l=await (await fetch('/api/studio/news')).json();if(l[0])localStorage.newsSeen=l[0].id;$('nwb').style.display='none';
   $('newsList').innerHTML=l.length?l.map(n=>`<div class="card"><b>${esc(n.title)}</b> <span class="muted">${new Date(n.at+324e5).toISOString().slice(5,10)}</span>${n.text?`<div style="white-space:pre-wrap;margin-top:4px">${esc(n.text)}</div>`:''}</div>`).join(''):'<p class="muted">아직 새소식이 없어요</p>'}
 async function ntOpen(){if(!TOK)return needLogin('알림');show('ntBox');const j=await (await fetch('/api/studio/notifs',{headers:AH()})).json();

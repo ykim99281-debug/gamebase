@@ -253,7 +253,7 @@ async function dropGame(slug) {
   await blobDel(slug); save(); return true;
 }
 const days7 = g => Array.from({ length: 7 }, (_, i) => (g.pd || {})[dayKey(Date.now() - (6 - i) * 864e5)] || 0);
-const gameInfo = g => ({ slug: g.slug, name: g.name, by: g.ownerName || null, created: g.created, size: gameSize(g), plays: g.plays || 0, featured: !!g.featured, desc: g.desc || '', cat: g.cat || '', pending: !!g.pending, av: (g.owner && db.projects.studio.users[g.owner]?.avatar) || '', uid: g.owner && g.owner !== 'admin' ? g.owner : '', wk: Object.entries(g.pd || {}).reduce((n, [k, v]) => k >= dayKey(Date.now() - 7 * 864e5) ? n + v : n, 0), ver: !!(g.owner && db.projects.studio.users[g.owner]?.verified), likes: (g.likes || []).length, comments: (db.comments[g.slug] || []).length });
+const gameInfo = g => ({ slug: g.slug, name: g.name, by: g.ownerName || null, created: g.created, size: gameSize(g), plays: g.plays || 0, featured: !!g.featured, desc: g.desc || '', cat: g.cat || '', pending: !!g.pending, av: (g.owner && db.projects.studio.users[g.owner]?.avatar) || '', uid: g.owner && g.owner !== 'admin' ? g.owner : '', wk: Object.entries(g.pd || {}).reduce((n, [k, v]) => k >= dayKey(Date.now() - 7 * 864e5) ? n + v : n, 0), ver: !!(g.owner && db.projects.studio.users[g.owner]?.verified), likes: (g.likes || []).length, comments: (db.comments[g.slug] || []).length, rn: Object.keys(g.rt || {}).length, rate: Object.keys(g.rt || {}).length ? Math.round(Object.values(g.rt).reduce((a, b) => a + b, 0) / Object.keys(g.rt).length * 10) / 10 : 0 });
 async function adminGames(req, res, p, P) { // admin only: list / upload / delete (own, trusted-capable games)
   const slug = p[3];
   if (req.method === 'GET') return json(res, 200, Object.values(P.games || {}).map(g => ({ ...gameInfo(g), files: Object.keys(g.files).length, trusted: !!g.trusted, listed: !!g.listed })));
@@ -466,6 +466,13 @@ async function studio(req, res, p, admin, ip) {
       save(); return json(res, 200, { ok: true });
     }
     if (req.method === 'DELETE' && p[5]) { const i = list.findIndex(c => c.id === p[5]); if (i < 0) return json(res, 404, { error: 'not found' }); if (list[i].uid !== user.uid && g.owner !== user.uid) return json(res, 403, { error: 'forbidden' }); list.splice(i, 1); save(); return json(res, 200, { ok: true }); }
+  }
+  if (p[2] === 'games' && p[3] && p[4] === 'rate' && req.method === 'POST') { // ★ 1-5, one per person (changeable)
+    if (!user) return json(res, 401, { error: '로그인이 필요해요' });
+    const g = pubGame(p[3]); if (!g) return json(res, 404, { error: 'not found' });
+    const b = await body(req, 200), n = Math.round(Number(b && b.n)); if (!(n >= 1 && n <= 5)) return json(res, 400, { error: '별은 1~5개예요' });
+    if (g.owner === user.uid) return json(res, 400, { error: '내 게임에는 별점을 줄 수 없어요' });
+    (g.rt = g.rt || {})[user.uid] = n; save(); const i = gameInfo(g); return json(res, 200, { rate: i.rate, rn: i.rn });
   }
   if (p[2] === 'games' && p[3] && p[4] === 'like' && req.method === 'POST') {
     if (!user) return json(res, 401, { error: '로그인이 필요해요' });

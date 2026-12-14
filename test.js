@@ -344,6 +344,11 @@ server.listen(0, async () => {
     assert.equal(await bio('퍼즐 좋아요'), 200); assert.equal(await bio('내 번호 010-1234-5678'), 400, 'phone blocked'); assert.equal(await bio('http://x.com'), 400, 'links blocked');
     assert.equal((await (await fetch(base + '/api/studio/profile', { headers: bh })).json()).bio, '퍼즐 좋아요');
     assert.equal((await (await fetch(base + '/api/studio/user/' + bu.user.id)).json()).bio, '퍼즐 좋아요', 'bio on public profile');
+    { const gl = await (await fetch(base + '/api/studio/games')).json(), gs0 = gl[0]; assert.ok(gs0, 'a public game exists');
+      const rt = async (n, h) => fetch(base + '/api/studio/games/' + gs0.slug + '/rate', { method: 'POST', headers: h, body: JSON.stringify({ n }) });
+      assert.equal((await rt(5, { 'content-type': 'application/json' })).status, 401); assert.equal((await rt(9, bh)).status, 400, 'star range');
+      const r1 = await (await rt(4, bh)).json(); assert.equal(r1.rate, 4); assert.equal(r1.rn, 1); const r2 = await (await rt(2, bh)).json(); assert.equal(r2.rn, 1, 'one vote per person'); assert.equal(r2.rate, 2);
+      assert.equal((await (await fetch(base + '/api/studio/games')).json()).find(g => g.slug === gs0.slug).rate, 2); }
     const sn = (await aj('POST', '/staff', { name: '메모맨' }))[1]; assert.equal((await aj('POST', '/staff/' + sn.id + '/note', { text: '게임 검사' }))[1].note, '게임 검사'); assert.equal((await aj('GET', '/staff'))[1].find(x => x.id === sn.id).note, '게임 검사'); await aj('DELETE', '/staff/' + sn.id);
     await aj('DELETE', '/news/' + nw.id); assert.equal((await (await fetch(base + '/api/studio/news')).json()).length, 0); }
   // admin panel: stats + user management
