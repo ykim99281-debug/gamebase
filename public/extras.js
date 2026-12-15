@@ -5,14 +5,16 @@ const kst=()=>new Date(Date.now()+9*36e5), today=()=>kst().toISOString().slice(0
 
 // 👋 인사말 + 놀이 시간
 function greet(){const h=kst().getUTCHours();const m=h>=5&&h<11?'☀️ 좋은 아침이에요!':h<17&&h>=11?'😄 즐거운 오후예요!':h>=17&&h<22?'🌆 좋은 저녁이에요!':'🌙 늦었어요, 곧 잘 시간이에요!';
-  const pm=J('pm',{});const t=pm.d===today()?pm.m:0;$('greet').innerHTML=m+(t?` <span class="muted">· 오늘 ${t}분 놀았어요</span>`:'')+(COINS!=null?` · <a href="#" onclick="shopOpen();return false" style="text-decoration:none">🪙 ${COINS}</a>`:'')}
+  const pm=J('pm',{});const t=pm.d===today()?pm.m:0;$('greet').innerHTML=m+(t?` <span class="muted">· 오늘 ${t}분 놀았어요</span>`:'')+` <a href="#" onclick="setLim();return false" class="muted" style="text-decoration:none">⏳${LIM()?LIM()+'분':'끔'}</a>`+(COINS!=null?` · <a href="#" onclick="shopOpen();return false" style="text-decoration:none">🪙 ${COINS}</a>`:'')}
 let COINS=null;
+const LIM=()=>localStorage.lim==null?60:+localStorage.lim||0;
+window.setLim=function(){const v=prompt('하루 놀이 시간 목표 (분)\n넘으면 쉬라고 알려줘요. 0이면 꺼요.',LIM());if(v===null)return;const n=Math.max(0,Math.min(600,parseInt(v)||0));localStorage.lim=n;localStorage.removeItem('restDay');greet();toast(n?'⏳ 하루 '+n+'분으로 정했어요':'⏳ 알림을 껐어요')};
 // ⏱ 놀이 시간 기록 (게임을 열었다가 돌아오면 계산해요)
 const _seen=window.seen;
 window.seen=function(s){_seen(s);try{localStorage.playing=JSON.stringify({s,t:Date.now()});const tr=J('tried',[]);if(!tr.includes(s)){tr.push(s);localStorage.tried=JSON.stringify(tr.slice(-300))}}catch(e){}};
 function back(){const p=J('playing',null);if(!p)return;localStorage.removeItem('playing');const min=Math.min(60,Math.round((Date.now()-p.t)/6e4));if(min<1)return;
   const pm=J('pm',{});if(pm.d!==today()){pm.d=today();pm.m=0}pm.m+=min;pm.all=(pm.all||0)+min;localStorage.pm=JSON.stringify(pm);greet();
-  if(pm.m>=60&&localStorage.restDay!==today()){localStorage.restDay=today();setTimeout(()=>toast('⏰ 오늘 1시간 넘게 놀았어요. 눈도 쉬어 줘요 👀'),600)}
+  if(LIM()&&pm.m>=LIM()&&localStorage.restDay!==today()){localStorage.restDay=today();setTimeout(()=>toast('⏰ 오늘 목표 '+LIM()+'분을 넘었어요. 눈도 쉬어 줘요 👀'),600)}
   if(min>=2)ratePrompt(p.s)}
 function ratePrompt(s){const rated=J('rated',[]);if(rated.includes(s)||!TOK)return;const wait=setInterval(()=>{const g=ALL.find(x=>x.slug===s);if(!g)return;clearInterval(wait);if(g.uid&&g.uid===ME)return;
   $('greet').innerHTML=`🎮 방금 한 「${esc(g.name)}」 어땠어요? `+[1,2,3,4,5].map(n=>`<a href="#" style="font-size:22px;text-decoration:none" onclick="RSLUG='${esc(s)}';rate(${n});markRated('${esc(s)}');return false">☆</a>`).join(' ')+' <a href="#" onclick="markRated(\''+esc(s)+'\');return false" class="muted">괜찮아요</a>'},300)}
