@@ -409,6 +409,29 @@ server.listen(0, async () => {
         const bd2 = (await aj('GET', '/boards'))[1].find(x => x.board === 'sus'); const ent = await (await fetch(base + '/api/admin/board?pid=' + bd2.pid + '&name=sus', { headers: { 'x-admin-key': 'k' } })).json(); const e0 = ent[0];
         assert.equal((await fetch(base + '/api/admin/board?pid=' + bd2.pid + '&name=sus&uid=' + e0.uid, { method: 'PUT', headers: { 'x-admin-key': 'k', 'content-type': 'application/json' }, body: JSON.stringify({ score: 42 }) })).status, 200);
         assert.ok((await (await fetch(base + '/api/admin/board?pid=' + bd2.pid + '&name=sus', { headers: { 'x-admin-key': 'k' } })).json()).some(x => x.score === 42), 'score edited'); }
+      { // 🔐 staff permissions
+        const sp = (await aj('POST', '/staff', { name: '권한' }))[1], H = { 'x-admin-key': sp.key, 'content-type': 'application/json' }, st = async (m, p, b) => (await fetch(base + '/api/admin' + p, { method: m, headers: H, body: b && JSON.stringify(b) })).status;
+        assert.equal(await st('GET', '/allgames'), 200, 'all perms by default'); assert.equal((await (await fetch(base + '/api/admin/me', { headers: H })).json()).perms, null);
+        assert.deepEqual((await aj('POST', '/staff/' + sp.id + '/perms', { perms: ['games', 'bogus'] }))[1].perms, ['games']);
+        assert.equal(await st('GET', '/allgames'), 200); assert.equal(await st('GET', '/gdata'), 200); assert.equal(await st('GET', '/coins'), 403, 'coins blocked'); assert.equal(await st('GET', '/studio/users'), 403, 'people blocked'); assert.equal(await st('GET', '/settings'), 403, 'site blocked'); assert.equal(await st('GET', '/chat/threads'), 403, 'chat blocked');
+        assert.equal(await st('GET', '/stats'), 200, 'stats always'); assert.equal(await st('GET', '/me'), 200); assert.equal((await (await fetch(base + '/api/admin/me', { headers: H })).json()).perms[0], 'games');
+        assert.equal((await aj('POST', '/staff/' + sp.id + '/perms', { perms: ['games', 'people', 'chat', 'coins', 'site'] }))[0], 200); assert.equal(await st('GET', '/coins'), 200, 'all perms restored');
+        await aj('DELETE', '/staff/' + sp.id); }
+      { const fut = new Date(Date.now() + 36e5).toISOString(), nf = (await aj('POST', '/news', { title: '예약글', text: 'later', at: fut }))[1]; const pub = await (await fetch(base + '/api/studio/news')).json();
+        assert.ok(!pub.some(n => n.id === nf.id), 'scheduled news hidden'); assert.ok((await aj('GET', '/news'))[1].some(n => n.id === nf.id && n.at > Date.now()), 'admin sees scheduled'); assert.ok((await (await fetch(base + '/api/studio/site')).json()).newsId !== nf.id, 'no N dot for scheduled');
+        await aj('DELETE', '/news/' + nf.id); const np = (await aj('POST', '/news', { title: '지난 시간', at: '2000-01-01T00:00:00Z' }))[1]; assert.ok((await (await fetch(base + '/api/studio/news')).json()).some(n => n.id === np.id), 'past time = now'); await aj('DELETE', '/news/' + np.id); }
+      { const inv = (await cj('GET', '/coins'))[1]; assert.ok(/^[0-9a-f]{8}$/.test(inv.ref) && inv.refN === 0); const c1 = inv.coins;
+        const nuser = await (await fetch(base + '/api/studio/auth/signup', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: 'ref1@example.test', password: 'pw123456', name: '초대됨', agree: true, ref: inv.ref }) })).json();
+        assert.equal((await (await fetch(base + '/api/studio/coins', { headers: { authorization: 'Bearer ' + nuser.token } })).json()).coins, 20, 'invitee gets 20');
+        const af = (await cj('GET', '/coins'))[1]; assert.equal(af.coins, c1 + 20); assert.equal(af.refN, 1, 'inviter rewarded');
+        await fetch(base + '/api/studio/auth/signup', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: 'ref2@example.test', password: 'pw123456', name: '가짜', agree: true, ref: 'zzzzzzzz' }) }); assert.equal((await cj('GET', '/coins'))[1].refN, 1, 'bad code ignored'); }
+      { const ow = await (await fetch(base + '/api/studio/auth/signup', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: 'pr@example.test', password: 'pw123456', name: '홍보', agree: true }) })).json(), oh = { 'content-type': 'application/json', authorization: 'Bearer ' + ow.token };
+        const up = await fetch(base + '/api/studio/games', { method: 'POST', headers: oh, body: JSON.stringify({ slug: 'promo-g', name: '홍보게임', files: [{ path: 'index.html', data: Buffer.from('<h1>x</h1>').toString('base64') }] }) });
+        if (up.status === 201) { const pr = async (slug) => (await fetch(base + '/api/studio/shop/promote', { method: 'POST', headers: oh, body: JSON.stringify({ slug }) }));
+          assert.equal((await pr('promo-g')).status, 400, 'no coins'); await aj('POST', '/coins/grant', { uid: ow.user.id, amount: 100 }); assert.equal((await pr(gl2[0].slug)).status, 400, 'only own games');
+          const okp = await pr('promo-g'); assert.equal(okp.status, 200); assert.equal((await pr('promo-g')).status, 400, 'one at a time');
+          const lst = await (await fetch(base + '/api/studio/games')).json(); assert.equal(lst[0].slug, 'promo-g', 'promoted game first'); assert.equal(lst[0].promo, true);
+          assert.equal((await (await fetch(base + '/api/studio/coins', { headers: oh })).json()).coins, 90, '100 + 30 publish - 40 promo'); } }
       const ap = (await aj('PUT', '/shop', { price: { 'tt:번개손': 7 }, off: ['tt:🐢'], mult: 2 }))[1]; assert.equal(ap.items.find(x => x.id === 'tt:번개손').price, 7); assert.equal(ap.mult, 2);
       const b2 = (await cj('GET', '/coins'))[1].coins; await cj('POST', '/coins/quest', {}); await aj('PUT', '/shop', { off: [], price: { 'tt:번개손': 30 }, mult: 1 });
       const st9 = (await aj('GET', '/coins'))[1]; assert.ok(st9.total > 0 && st9.richest.length >= 1 && st9.items.length >= 10, 'admin coin overview');

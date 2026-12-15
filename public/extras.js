@@ -55,6 +55,8 @@ function shopDraw(){if(!SH)return;const own=SH.owned,eq=SH.equip||{};
   ${SH.claim?`<button class="btn" style="width:100%;margin-bottom:8px" onclick="shopBadges()">🏅 새 배지 보상 🪙 받기 (${SH.claim}개 × 15)</button>`:''}
   <div class="row" style="margin-bottom:6px"><button class="btn sm${SHT==='tt'?'':' rep'}" onclick="SHT2('tt')">🏷 칭호</button><button class="btn sm${SHT==='nc'?'':' rep'}" onclick="SHT2('nc')">🎨 이름색</button><button class="btn sm${SHT==='bg'?'':' rep'}" onclick="SHT2('bg')">🖼 배경</button><button class="btn sm${SHT==='av'?'':' rep'}" onclick="SHT2('av')">😀 그림</button><button class="btn sm${SHT==='top'?'':' rep'}" onclick="SHT2('top')">🏆 순위</button></div>
   ${SHT==='top'?(TOP?TOP.map((t,k)=>`<div style="display:flex;gap:8px;padding:7px 0;border-bottom:1px solid #2a2f50"><b>${['🥇','🥈','🥉'][k]||(k+1)+'.'}</b><span style="flex:1;${t.nc?'color:'+t.nc:''}">${esc(t.av||'')} ${esc(t.name)} ${t.tt?'<span class=\"tag\">'+esc(t.tt)+'</span>':''}</span><b>🪙 ${t.coins}</b></div>`).join('')||'<p class="muted">아직 아무도 없어요</p>':'<p class="muted">불러오는 중…</p>'):(items||'<p class="muted">상품이 없어요</p>')}
+  ${(()=>{const my=ALL.filter(g=>ME&&g.uid===ME);return my.length?`<h4 style="margin:12px 0 4px">📣 내 게임 홍보 <span class="muted">(🪙 40 · 24시간 · 한 번에 1개)</span></h4>${my.map(g=>`<div style="display:flex;gap:8px;align-items:center;padding:5px 0"><b style="flex:1">${esc(g.name)}</b>${g.promo?'<span class="tag">📣 홍보 중</span>':`<button class="btn sm" onclick="shopPromo('${esc(g.slug)}')">홍보하기</button>`}</div>`).join('')}`:''})()}
+  <h4 style="margin:12px 0 4px">👫 친구 초대</h4><div class="muted">친구가 이 링크로 가입하면 둘 다 🪙 20개! (친구 5명까지 · ${SH.refN}/5)</div><div style="display:flex;gap:6px;margin-top:4px"><input readonly value="${location.origin}/make.html?ref=${SH.ref}" style="flex:1;font-size:12px" onclick="this.select()"><button class="btn sm" onclick="navigator.clipboard.writeText(location.origin+'/make.html?ref=${SH.ref}').then(()=>toast('📋 복사했어요'))">복사</button></div>
   <h4 style="margin:12px 0 4px">📒 코인 기록</h4>${SH.log.length?SH.log.map(l=>`<div class="muted" style="display:flex;justify-content:space-between"><span>${esc(l.why)}</span><b style="color:${l.n>0?'#81c784':'#ef9a9a'}">${l.n>0?'+':''}${l.n}</b></div>`).join(''):'<span class="muted">아직 없어요</span>'}`}
 window.SHT2=async k=>{SHT=k;shopDraw();if(k==='top'){TOP=await (await fetch('/api/studio/coins/top')).json();shopDraw()}};
 window.shopBadges=async()=>{const j=await shopCall('/coins/badges');if(j)toast('🏅 🪙 +'+j.got)};
@@ -62,6 +64,7 @@ const shopCall=async(p,b)=>{const r=await fetch('/api/studio'+p,{method:'POST',h
 window.shopBuy=async id=>{const j=await shopCall('/shop/buy',{id});if(j)toast('🎉 샀어요!')};
 window.shopEq=async(id,kind)=>{const j=await shopCall('/shop/equip',{id,kind});if(j)toast(id?'✅ 적용했어요':'뗐어요')};
 window.shopAv=async e=>{const j=await shopCall('/avatar',{e});if(j)toast('프로필 그림을 바꿨어요 '+e)};
+window.shopPromo=async s=>{if(!confirm('코인 40개로 이 게임을 24시간 동안 맨 위에 올릴까요?'))return;const j=await shopCall('/shop/promote',{slug:s});if(j){toast('📣 홍보 시작! 24시간 동안 맨 위에 보여요');const g=ALL.find(x=>x.slug===s);if(g){g.promo=true;draw()}}};
 window.shopQuest=async()=>{const j=await shopCall('/coins/quest');if(j)toast('🪙 +'+j.got)};
 
 // ⬆ 맨 위로
