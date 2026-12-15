@@ -525,6 +525,7 @@ async function studio(req, res, p, admin, ip) {
   if (p[2] === 'notifs') {
     if (!user) return json(res, 401, { error: '로그인이 필요해요' });
     const su = SU(user.uid), l = db.notifs[user.uid] || [];
+    if (req.method === 'DELETE') { db.notifs[user.uid] = []; su.nread = Date.now(); save(); return json(res, 200, { ok: true }); }
     if (req.method === 'POST') { su.nread = Date.now(); save(); return json(res, 200, { ok: true }); }
     return json(res, 200, { unread: l.filter(n => n.at > (su.nread || 0)).length, list: [...l].reverse().slice(0, 30).map(n => ({ ...n, fresh: n.at > (su.nread || 0) })) });
   }

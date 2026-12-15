@@ -304,6 +304,7 @@ server.listen(0, async () => {
   await aj('POST', '/ureports/' + urs[0].id + '/done'); assert.equal((await aj('DELETE', '/ureports/' + urs[0].id))[0], 200);
   // notifications, checkin, avatar, favs, public profile, announce, cats, pick
   const n0 = (await sj('GET', '/notifs', null, c2.token))[1]; assert.ok(Array.isArray(n0.list) && typeof n0.unread === 'number', 'notifs shape');
+  assert.equal((await sj('DELETE', '/notifs', null, c2.token))[0], 200); assert.equal((await sj('GET', '/notifs', null, c2.token))[1].list.length, 0, 'notifs cleared'); assert.equal((await sj('DELETE', '/notifs'))[0], 401);
   assert.equal((await sj('POST', '/checkin', {}, c2.token))[1].fresh, true); const ci = (await sj('POST', '/checkin', {}, c2.token))[1]; assert.equal(ci.fresh, false); assert.equal(ci.streak, 1);
   assert.equal((await sj('POST', '/avatar', { e: '🦊' }, c2.token))[1].avatar, '🦊'); assert.equal((await sj('POST', '/avatar', { e: 'x' }, c2.token))[0], 400, 'only allowed avatars');
   assert.equal((await sj('POST', '/favs/queued', {}, c2.token))[1].fav, true); assert.deepEqual((await sj('GET', '/favs', null, c2.token))[1], ['queued']); assert.equal((await sj('POST', '/favs/queued', {}, c2.token))[1].fav, false);
