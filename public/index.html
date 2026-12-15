@@ -101,8 +101,8 @@ let ME='',QSTREAK=0;let ALL=[],CAT='',CATS=[],LIKED=[],FAVS=[],PICK='',PAGE=1;le
 const REC=()=>JSON.parse(localStorage.recent||'[]');
 
 // ---------- 목록 ----------
-function chips(){$('cats').innerHTML=['',...CATS,'❤️ 내 좋아요','⭐ 보관함','🕒 최근','🆕 이번 주','🌟 별점 높은','💎 숨은 게임','👥 팔로우','🛠 내 게임'].map(c=>{const n=CATS.includes(c)?' '+ALL.filter(g=>g.cat===c).length:'';return `<button class="btn sm${c===CAT?'':' rep'}" onclick="setCat('${c}')">${c||'전체'}${n}</button>`}).join('')}
-function setCat(c){CAT=c;PAGE=1;chips();draw();questBar()}
+function chips(){$('cats').innerHTML=['',...CATS,'❤️ 내 좋아요','⭐ 보관함','🕒 최근','🆕 이번 주','🌟 별점 높은','💎 숨은 게임','👥 팔로우','🛠 내 게임','🎯 추천','🎲 아무거나'].map(c=>{const n=CATS.includes(c)?' '+ALL.filter(g=>g.cat===c).length:'';return `<button class="btn sm${c===CAT?'':' rep'}" onclick="setCat('${c}')">${c||'전체'}${n}</button>`}).join('')}
+let DICE='';function setCat(c){if(c==='🎲 아무거나'){const l=ALL.filter(g=>g.slug!==DICE);if(l.length)DICE=l[Math.floor(Math.random()*l.length)].slug}CAT=c;PAGE=1;chips();draw();questBar()}
 function ago0(t){const d=Math.floor((Date.now()-t)/864e5);return d<1?'오늘 · ':d<30?d+'일 전 · ':''}
 function card(g){const mine=LIKED.includes(g.slug);
   return `<div class="card"><h3>${g.promo?'📣 ':''}${REC().includes(g.slug)?'✅ ':''}${g.featured?'⭐ ':''}${Date.now()-g.created<2592e5?'🆕 ':''}${esc(g.name)}</h3>${g.desc?`<div>${esc(g.desc)}</div>`:''}
@@ -111,8 +111,8 @@ function card(g){const mine=LIKED.includes(g.slug);
 function hsh(s){let h=SEED*1e3;for(const c of s)h=(h*31+c.charCodeAt(0))%1e6;return h}
 function follow(u){const f=FOL(),k=f.indexOf(u);if(k>=0)f.splice(k,1);else f.push(u);localStorage.fol=JSON.stringify(f.slice(-50));toast(k>=0?'팔로우를 취소했어요':'👥 팔로우했어요! 칩에서 모아봐요');draw()}
 function draw(){const q=$('q').value.trim().toLowerCase(),so=$('sort').value,rec=REC();
-  const gs=ALL.filter(g=>(!CAT||(CAT==='❤️ 내 좋아요'?LIKED.includes(g.slug):CAT==='⭐ 보관함'?FAVS.includes(g.slug):CAT==='🕒 최근'?rec.includes(g.slug):CAT==='🆕 이번 주'?Date.now()-g.created<6048e5:CAT==='👥 팔로우'?FOL().includes(g.uid):CAT==='🌟 별점 높은'?g.rn>0&&g.rate>=4:CAT==='💎 숨은 게임'?g.plays<10:CAT==='🛠 내 게임'?(ME&&g.uid===ME):g.cat===CAT))&&(!q||(g.name+' '+(g.by||'')+' '+(g.desc||'')).toLowerCase().includes(q)));
-  if(CAT==='🕒 최근')gs.sort((a,b)=>rec.indexOf(a.slug)-rec.indexOf(b.slug));else if(so==='star')gs.sort((a,b)=>b.rate-a.rate||b.rn-a.rn);else if(so==='cmt')gs.sort((a,b)=>b.comments-a.comments);else if(so==='rand')gs.sort((a,b)=>hsh(a.slug)-hsh(b.slug));else if(so==='name')gs.sort((a,b)=>a.name.localeCompare(b.name,'ko'));else if(so==='hot')gs.sort((a,b)=>b.plays-a.plays);else if(so==='like')gs.sort((a,b)=>b.likes-a.likes||b.plays-a.plays);
+  const gs=ALL.filter(g=>(!CAT||(CAT==='❤️ 내 좋아요'?LIKED.includes(g.slug):CAT==='⭐ 보관함'?FAVS.includes(g.slug):CAT==='🕒 최근'?rec.includes(g.slug):CAT==='🆕 이번 주'?Date.now()-g.created<6048e5:CAT==='👥 팔로우'?FOL().includes(g.uid):CAT==='🌟 별점 높은'?g.rn>0&&g.rate>=4:CAT==='💎 숨은 게임'?g.plays<10:CAT==='🛠 내 게임'?(ME&&g.uid===ME):CAT==='🎲 아무거나'?g.slug===DICE:CAT==='🎯 추천'?(()=>{const cs=new Set(ALL.filter(x=>LIKED.includes(x.slug)||FAVS.includes(x.slug)).map(x=>x.cat).filter(Boolean));return cs.has(g.cat)&&!rec.includes(g.slug)&&!LIKED.includes(g.slug)})():g.cat===CAT))&&(!q||(g.name+' '+(g.by||'')+' '+(g.desc||'')).toLowerCase().includes(q)));
+  if(CAT==='🎯 추천')gs.sort((a,b)=>b.rate-a.rate||b.plays-a.plays);if(CAT==='🕒 최근')gs.sort((a,b)=>rec.indexOf(a.slug)-rec.indexOf(b.slug));else if(so==='star')gs.sort((a,b)=>b.rate-a.rate||b.rn-a.rn);else if(so==='cmt')gs.sort((a,b)=>b.comments-a.comments);else if(so==='rand')gs.sort((a,b)=>hsh(a.slug)-hsh(b.slug));else if(so==='name')gs.sort((a,b)=>a.name.localeCompare(b.name,'ko'));else if(so==='hot')gs.sort((a,b)=>b.plays-a.plays);else if(so==='like')gs.sort((a,b)=>b.likes-a.likes||b.plays-a.plays);
   $('cnt').textContent='('+gs.length+'개)'+(q?' · 「'+q+'」 검색 결과':'');if(q)saveQ(q);
   $('list').innerHTML=gs.length?gs.slice(0,PAGE*PER).map(card).join(''):'<p class="muted">'+(ALL.length?(CAT||q?(CAT==='👥 팔로우'?'아직 팔로우한 친구가 없어요. 카드의 ➕팔로우를 눌러봐요!':CAT==='🛠 내 게임'?'올린 게임이 없어요. ☰ 메뉴에서 올려봐요!':'찾는 게임이 없어요. 🎲 아무 게임이나 해볼까요? ☰ 메뉴에 있어요!'):''):'아직 게임이 없어요. 첫 번째 게임을 올려 보세요!')+'</p>';
   $('more').innerHTML=gs.length>PAGE*PER?`<button class="btn" onclick="PAGE++;draw()">더 보기 (${gs.length-PAGE*PER}개 남음)</button>`:'';
