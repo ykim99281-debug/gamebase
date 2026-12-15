@@ -818,7 +818,7 @@ const server = http.createServer(async (req, res) => {
     }
     if (p[2] === 'coins' && !p[3] && req.method === 'GET') {
       const us = Object.values(db.projects.studio.users);
-      return json(res, 200, { sale: saleOf(), total: us.reduce((n, u) => n + (u.coins || 0), 0), mult: db.settings.coinMult === 2 ? 2 : 1, richest: us.filter(u => u.coins).sort((a, z) => z.coins - a.coins).slice(0, 5).map(u => ({ id: u.id, name: u.name, coins: u.coins })), items: shopList() });
+      return json(res, 200, { welcome: db.settings.welcomeCoins || 0, sale: saleOf(), total: us.reduce((n, u) => n + (u.coins || 0), 0), mult: db.settings.coinMult === 2 ? 2 : 1, richest: us.filter(u => u.coins).sort((a, z) => z.coins - a.coins).slice(0, 5).map(u => ({ id: u.id, name: u.name, coins: u.coins })), items: shopList() });
     }
     if (p[2] === 'coins' && p[3] === 'user' && p[4] && req.method === 'GET') { const su = SU(p[4]); if (!su) return json(res, 404, { error: 'not found' }); return json(res, 200, { name: su.name, coins: su.coins || 0, log: su.cl || [], owned: su.owned || [], eq: su.eq || {}, gr: su.gr || 0 }); }
     if (p[2] === 'shop' && p[3] === 'give' && req.method === 'POST') { // hand out a shop item (contest prize)
@@ -839,7 +839,7 @@ const server = http.createServer(async (req, res) => {
       const b = await body(req, 4e3); if (!b) return json(res, 400, { error: 'invalid json' }); const o = db.settings.shop = db.settings.shop || { off: [], price: {} }, ids = SHOP.map(x => x.id);
       if (Array.isArray(b.off)) o.off = b.off.filter(x => ids.includes(x)); if (b.price && typeof b.price === 'object') for (const [k, v] of Object.entries(b.price)) if (ids.includes(k)) { const n = Math.round(Number(v)); if (n >= 0 && n <= 9999) o.price[k] = n; }
       if ('sale' in b) o.sale = [20, 50].includes(Number(b.sale)) ? Number(b.sale) : 0;
-      if ('mult' in b) db.settings.coinMult = Number(b.mult) === 2 ? 2 : 1; save(); return json(res, 200, { items: shopList(), mult: db.settings.coinMult, sale: saleOf() });
+      if ('mult' in b) db.settings.coinMult = Number(b.mult) === 2 ? 2 : 1; if ('welcome' in b) db.settings.welcomeCoins = Math.min(100, Math.max(0, Math.floor(Number(b.welcome)) || 0)); save(); return json(res, 200, { items: shopList(), welcome: db.settings.welcomeCoins || 0, mult: db.settings.coinMult, sale: saleOf() });
     }
     if (p[2] === 'news') { // 📰 news posts shown on the home page
       if (req.method === 'GET') return json(res, 200, db.news);
@@ -1016,7 +1016,7 @@ const server = http.createServer(async (req, res) => {
         const nu = { id, email: email.toLowerCase(), name: name || email.split('@')[0], salt, pw: await hash(password, salt), created: Date.now(), ...(P.id === 'studio' && b.agree ? { agreedAt: Date.now(), agreeVer: '2026-12-13' } : {}) };
         P.users[id] = nu; if (P.id === 'studio') { logEv('signup', nu.name + ' 가입'); incStat('signups');
           if (b.ref) { const inv = Object.values(P.users).find(x => x.refCode && x.refCode === String(b.ref).slice(0, 12)); // 👫 friend invite: +20 each, max 5 friends per person
-            if (inv && inv.id !== id && !inv.banned && (inv.refN || 0) < 5) { inv.refN = (inv.refN || 0) + 1; nu.refBy = inv.id; const g1 = coin(id, 20, '친구 초대로 가입 🎉'), g2 = coin(inv.id, 20, nu.name + ' 초대 성공 👫'); if (g2) notify(inv.id, `👫 ${nu.name}님이 초대로 가입했어요! 코인 ${g2}개를 받았어요`); } } if (db.settings.welcomeMsg) post('admin', id, db.settings.welcomeMsg); } else save();
+            if (inv && inv.id !== id && !inv.banned && (inv.refN || 0) < 5) { inv.refN = (inv.refN || 0) + 1; nu.refBy = inv.id; const g1 = coin(id, 20, '친구 초대로 가입 🎉'), g2 = coin(inv.id, 20, nu.name + ' 초대 성공 👫'); if (g2) notify(inv.id, `👫 ${nu.name}님이 초대로 가입했어요! 코인 ${g2}개를 받았어요`); } } { const wc = Math.min(100, Math.max(0, Number(db.settings.welcomeCoins) || 0)); if (wc) coin(id, wc, '가입 선물 🎁'); } if (db.settings.welcomeMsg) post('admin', id, db.settings.welcomeMsg); } else save();
         return json(res, 201, { token: issue(P, nu), user: { id, email: nu.email, name: nu.name } });
       }
       if (p[2] === 'login' && req.method === 'POST') {
