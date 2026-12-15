@@ -70,6 +70,7 @@ let booting = false; // true only when run as the real server, until the databas
 const GAMES_DIR = process.env.GAMES_DIR || path.join(UPLOADS, '_games');
 const blobCache = new Map(); let cacheBytes = 0; // tiny LRU so popular games aren't re-read from the DB on every request
 async function blobPut(slug, id, buf) {
+  { const ck = slug + '/' + id, v = blobCache.get(ck); if (v) { blobCache.delete(ck); cacheBytes -= v.length; } }
   if (pool) await pool.query('insert into gamebase_blobs (slug, id, data) values ($1, $2, $3) on conflict (slug, id) do update set data = excluded.data', [slug, id, buf.toString('base64')]);
   else { const d = path.join(GAMES_DIR, slug); fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(path.join(d, id), buf); }
 }
@@ -742,6 +743,8 @@ const server = http.createServer(async (req, res) => {
     if (p[2] === 'board') { // ?pid=&name=[&uid=]
       const x = db.projects[u.searchParams.get('pid')], bd = x?.boards?.[u.searchParams.get('name')]; if (!bd) return json(res, 404, { error: 'not found' });
       if (req.method === 'GET') return json(res, 200, Object.values(bd.entries).sort((a, z) => bd.order === 'asc' ? a.score - z.score : z.score - a.score).slice(0, 100).map((e, i) => ({ rank: i + 1, ...e })));
+      if (req.method === 'PUT') { const e = bd.entries[u.searchParams.get('uid')]; if (!e) return json(res, 404, { error: '그 점수를 찾을 수 없어요' }); const b = await body(req, 300), n = Number(b && b.score); if (!Number.isFinite(n) || Math.abs(n) > 1e12) return json(res, 400, { error: '올바른 점수를 써 주세요' });
+        logEv('admin', `랭킹 점수 고침: ${u.searchParams.get('name')} ${e.name} ${e.score}→${n}`); e.score = n; save(); return json(res, 200, { ok: true }); }
       if (req.method === 'DELETE') { const uid2 = u.searchParams.get('uid'); if (uid2) { delete bd.entries[uid2]; logEv('admin', `랭킹 점수 삭제: ${u.searchParams.get('name')}`); } else { delete x.boards[u.searchParams.get('name')]; logEv('admin', `랭킹 초기화: ${u.searchParams.get('name')}`); } save(); return json(res, 200, { ok: true }); }
     }
     if (p[2] === 'daily') { const out = []; for (let i = 13; i >= 0; i--) { const k = new Date(Date.now() + 9 * 36e5 - i * 864e5).toISOString().slice(0, 10); out.push({ day: k, ...{ signups: 0, uploads: 0, plays: 0, msgs: 0 }, ...(db.stats[k] || {}) }); } return json(res, 200, out); }
@@ -761,6 +764,20 @@ const server = http.createServer(async (req, res) => {
         if (!/^(text\/|application\/(json|javascript))/.test(f.type)) return json(res, 400, { error: '글자 파일만 볼 수 있어요', files: Object.keys(g.files) });
         const buf = await blobGet(slug, f.id); return json(res, 200, { file: rel, files: Object.keys(g.files), size: f.size, text: buf ? buf.toString('utf8').slice(0, 200000) : '', cut: !!buf && buf.length > 200000 });
       }
+      if (p[3] === 'edit' && req.method === 'POST') { // fix a game's numbers and text
+        const b = await body(req, 3e3); if (!b) return json(res, 400, { error: 'invalid json' }); const [, g] = findGame(b.slug); if (!g) return json(res, 404, { error: 'not found' }); const ch = [];
+        if ('plays' in b) { const n = Math.round(Number(b.plays)); if (!(n >= 0 && n <= 1e9)) return json(res, 400, { error: '플레이 수는 0 이상이어야 해요' }); if (n !== (g.plays || 0)) { ch.push(`플레이 ${g.plays || 0}→${n}`); g.plays = n; } }
+        if ('name' in b) { const n = clean(b.name, 40); if (n && n !== g.name) { ch.push('이름'); g.name = n; } } if ('desc' in b) { g.desc = clean(b.desc, 120); ch.push('설명'); } if ('cat' in b) { g.cat = cats().includes(b.cat) ? b.cat : ''; ch.push('카테고리'); }
+        if ('hidden' in b) { g.hidden = !!b.hidden; ch.push(g.hidden ? '숨김' : '보임'); }
+        logEv('admin', `게임 데이터 고침: ${g.name} (${ch.join(', ') || '변경 없음'})`); save(); return json(res, 200, gameInfo(g));
+      }
+      if (p[3] === 'source' && req.method === 'PUT') { // edit a game's text file (대표만)
+        if (actor.role !== 'owner') return json(res, 403, { error: '게임 코드는 대표만 고칠 수 있어요' });
+        const b = await body(req, 1.2e6); if (!b || b.__tooBig) return json(res, 400, { error: '파일이 너무 커요 (1MB까지)' }); const [, g] = findGame(b.slug); if (!g) return json(res, 404, { error: 'not found' });
+        const f = g.files[b.file || 'index.html']; if (!f || !/^(text\/|application\/(json|javascript))/.test(f.type)) return json(res, 400, { error: '글자 파일만 고칠 수 있어요' });
+        const text = String(b.text ?? ''); if (!text.trim()) return json(res, 400, { error: '비어 있으면 안 돼요' }); const buf = Buffer.from(text, 'utf8'); if (buf.length > 1e6) return json(res, 400, { error: '1MB까지예요' });
+        await blobPut(g.slug, f.id, buf); g.size = (g.size ?? gameSize(g)) - (f.size || 0) + buf.length; f.size = buf.length; logEv('admin', `게임 코드 고침: ${g.name} / ${b.file || 'index.html'}`); save(); return json(res, 200, { size: buf.length });
+      }
       if (p[3] === 'cleanup' && req.method === 'POST') { // leftovers of deleted games / empty boards
         const slugs = new Set(all.map(g => g.slug)); let comments = 0, boards = 0, projects = 0;
         for (const k of Object.keys(db.comments)) if (!slugs.has(k)) { delete db.comments[k]; comments++; }
@@ -770,7 +787,7 @@ const server = http.createServer(async (req, res) => {
       }
       if (req.method !== 'GET') return json(res, 404, { error: 'not found' });
       const cut7 = dayKey(Date.now() - 7 * 864e5);
-      const table = all.map(g => { const i = gameInfo(g), d = days30(g); return { slug: g.slug, name: g.name, by: g.ownerName || '', cat: g.cat || '', plays: g.plays || 0, wk: i.wk, d30: d.reduce((a, b) => a + b, 0), days: d, likes: i.likes, comments: i.comments, rate: i.rate, rn: i.rn, reports: (g.reports || []).length, size: gameSize(g), files: Object.keys(g.files).length, hidden: !!g.hidden, pending: !!g.pending, created: g.created, desc: !!g.desc, trusted: !!g.trusted }; });
+      const table = all.map(g => { const i = gameInfo(g), d = days30(g); return { slug: g.slug, name: g.name, descText: g.desc || '', by: g.ownerName || '', cat: g.cat || '', plays: g.plays || 0, wk: i.wk, d30: d.reduce((a, b) => a + b, 0), days: d, likes: i.likes, comments: i.comments, rate: i.rate, rn: i.rn, reports: (g.reports || []).length, size: gameSize(g), files: Object.keys(g.files).length, hidden: !!g.hidden, pending: !!g.pending, created: g.created, desc: !!g.desc, trusted: !!g.trusted }; });
       const byOwner = {}; for (const t of table) byOwner[t.by || '(관리자)'] = (byOwner[t.by || '(관리자)'] || 0) + t.size;
       const rated = table.filter(t => t.rn >= 3 && t.rate < 2.5);
       const checks = { noDesc: table.filter(t => !t.desc).map(t => t.slug), noCat: table.filter(t => !t.cat).map(t => t.slug), lowRated: rated.map(t => t.slug), sleeping: table.filter(t => !t.pending && Date.now() - t.created > 7 * 864e5 && t.d30 === 0).map(t => t.slug), big: table.filter(t => t.size > 3 * 1048576).map(t => t.slug) };
@@ -780,7 +797,7 @@ const server = http.createServer(async (req, res) => {
       let orphans = { comments: Object.keys(db.comments).filter(k => !table.some(t => t.slug === k)).length, boards: 0, projects: 0 };
       for (const P of Object.values(db.projects)) for (const bd of Object.values(P.boards || {})) if (!Object.keys(bd.entries || {}).length) orphans.boards++;
       for (const id of Object.keys(db.projects)) if (id.startsWith('g-') && !(db.projects[id].games && Object.keys(db.projects[id].games).length) && !table.some(t => 'g-' + t.slug === id)) orphans.projects++;
-      return json(res, 200, { table, storage: { total: table.reduce((n, t) => n + t.size, 0), byOwner: Object.entries(byOwner).sort((a, z) => z[1] - a[1]).slice(0, 8), biggest: [...table].sort((a, z) => z.size - a.size).slice(0, 5).map(t => ({ slug: t.slug, name: t.name, size: t.size })) }, checks, suspicious: sus, orphans });
+      return json(res, 200, { cats: cats(), table, storage: { total: table.reduce((n, t) => n + t.size, 0), byOwner: Object.entries(byOwner).sort((a, z) => z[1] - a[1]).slice(0, 8), biggest: [...table].sort((a, z) => z.size - a.size).slice(0, 5).map(t => ({ slug: t.slug, name: t.name, size: t.size })) }, checks, suspicious: sus, orphans });
     }
     if (p[2] === 'coins' && !p[3] && req.method === 'GET') {
       const us = Object.values(db.projects.studio.users);

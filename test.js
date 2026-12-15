@@ -397,6 +397,18 @@ server.listen(0, async () => {
         const sr = (await aj('GET', '/gdata/source?slug=' + gd.table[0].slug))[1]; assert.ok(sr.text.includes('<') && sr.files.includes('index.html'), 'admin can read game source'); assert.equal((await aj('GET', '/gdata/source?slug=nope'))[0], 404);
         assert.equal((await fetch(base + '/api/admin/gdata')).status, 401);
         const cu = (await aj('POST', '/gdata/cleanup', {}))[1]; assert.ok(typeof cu.comments === 'number' && typeof cu.boards === 'number'); }
+      { // ✏ fix game data
+        const gd2 = (await aj('GET', '/gdata'))[1], g0 = gd2.table[0];
+        const ed = (await aj('POST', '/gdata/edit', { slug: g0.slug, plays: 777, desc: '고친 설명', cat: '퍼즐' }))[1]; assert.equal(ed.plays, 777); assert.equal(ed.desc, '고친 설명'); assert.equal((await aj('POST', '/gdata/edit', { slug: g0.slug, plays: -5 }))[0], 400); assert.equal((await aj('POST', '/gdata/edit', { slug: 'nope', plays: 1 }))[0], 404);
+        const src = (await aj('GET', '/gdata/source?slug=' + g0.slug))[1]; const nt = src.text + '\n<!-- edited -->'; assert.equal((await aj('PUT', '/gdata/source', { slug: g0.slug, file: 'index.html', text: nt }))[0], 200);
+        assert.ok((await (await fetch(base + '/g/' + g0.slug + '/')).text()).includes('<!-- edited -->'), 'edited code is served (cache refreshed)'); assert.equal((await aj('PUT', '/gdata/source', { slug: g0.slug, text: '   ' }))[0], 400);
+        assert.equal((await fetch(base + '/api/admin/gdata/source', { method: 'PUT', body: '{}' })).status, 401);
+        const sfk = (await aj('POST', '/staff', { name: '코드막' }))[1].key; assert.equal((await fetch(base + '/api/admin/gdata/source', { method: 'PUT', headers: { 'x-admin-key': sfk, 'content-type': 'application/json' }, body: JSON.stringify({ slug: g0.slug, text: 'x' }) })).status, 403, 'staff cannot edit code');
+        assert.equal((await fetch(base + '/api/admin/gdata/edit', { method: 'POST', headers: { 'x-admin-key': sfk, 'content-type': 'application/json' }, body: JSON.stringify({ slug: g0.slug, plays: 5 }) })).status, 200, 'staff can fix numbers');
+        await aj('DELETE', '/staff/' + (await aj('GET', '/staff'))[1].find(x => x.name === '코드막').id);
+        const bd2 = (await aj('GET', '/boards'))[1].find(x => x.board === 'sus'); const ent = await (await fetch(base + '/api/admin/board?pid=' + bd2.pid + '&name=sus', { headers: { 'x-admin-key': 'k' } })).json(); const e0 = ent[0];
+        assert.equal((await fetch(base + '/api/admin/board?pid=' + bd2.pid + '&name=sus&uid=' + e0.uid, { method: 'PUT', headers: { 'x-admin-key': 'k', 'content-type': 'application/json' }, body: JSON.stringify({ score: 42 }) })).status, 200);
+        assert.ok((await (await fetch(base + '/api/admin/board?pid=' + bd2.pid + '&name=sus', { headers: { 'x-admin-key': 'k' } })).json()).some(x => x.score === 42), 'score edited'); }
       const ap = (await aj('PUT', '/shop', { price: { 'tt:번개손': 7 }, off: ['tt:🐢'], mult: 2 }))[1]; assert.equal(ap.items.find(x => x.id === 'tt:번개손').price, 7); assert.equal(ap.mult, 2);
       const b2 = (await cj('GET', '/coins'))[1].coins; await cj('POST', '/coins/quest', {}); await aj('PUT', '/shop', { off: [], price: { 'tt:번개손': 30 }, mult: 1 });
       const st9 = (await aj('GET', '/coins'))[1]; assert.ok(st9.total > 0 && st9.richest.length >= 1 && st9.items.length >= 10, 'admin coin overview');
