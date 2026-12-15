@@ -50,6 +50,7 @@ function shopDraw(){if(!SH)return;const own=SH.owned,eq=SH.equip||{};
     return `<div style="display:flex;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid #2a2f50"><span style="font-size:${i.kind==='av'?30:20}px;min-width:34px;text-align:center">${i.kind==='tt'?'🏷':i.e}</span><b style="flex:1">${i.kind==='tt'?esc(i.e+' '+i.name):i.kind==='nc'?esc(i.name+' 이름색'):i.kind==='bg'?esc(i.name+' 프로필 배경'):esc(i.name)}</b>${btn}</div>`}).join('');
   $('shopBody').innerHTML=`<div style="font-size:22px;margin:6px 0">🪙 <b>${SH.coins}</b> 코인 ${SH.mult===2?'<span class="tag">🎉 코인 2배 이벤트!</span>':''}</div>
   <div class="muted" style="margin-bottom:8px">코인은 가짜 돈이에요(진짜 돈이랑 상관없어요). 출석·별점·댓글·게임 공개·퀘스트로 모아요.</div>
+  ${SH.spun?'':'<button class="btn" style="width:100%;margin-bottom:8px" onclick="shopSpin()">🎰 오늘의 행운 뽑기 (하루 한 번!)</button>'}
   ${(()=>{const q=quest();return q.s.length>=3&&!SH.qdone?'<button class="btn" style="width:100%;margin-bottom:8px" onclick="shopQuest()">🎉 오늘의 퀘스트 보상 🪙 +5 받기</button>':''})()}
   <div class="muted" style="margin:2px 0">오늘 활동 코인 <b>${SH.today||0}</b>/30 (별점·댓글) · 출석 ${SH.checked?'✅':'⬜'}</div>
   <div style="margin:4px 0">📅 출석 ${[1,2,3,4,5,6,7].map(d=>d<=(SH.streak%7||(SH.streak?7:0))?'🟡':'⚪').join(' ')} <span class="muted">${SH.streak}일 연속</span></div>
@@ -67,6 +68,7 @@ window.shopBuy=async id=>{const j=await shopCall('/shop/buy',{id});if(j)toast('�
 window.shopEq=async(id,kind)=>{const j=await shopCall('/shop/equip',{id,kind});if(j)toast(id?'✅ 적용했어요':'뗐어요')};
 window.shopAv=async e=>{const j=await shopCall('/avatar',{e});if(j)toast('프로필 그림을 바꿨어요 '+e)};
 window.shopPromo=async s=>{if(!confirm('코인 40개로 이 게임을 24시간 동안 맨 위에 올릴까요?'))return;const j=await shopCall('/shop/promote',{slug:s});if(j){toast('📣 홍보 시작! 24시간 동안 맨 위에 보여요');const g=ALL.find(x=>x.slug===s);if(g){g.promo=true;draw()}}};
+window.shopSpin=async()=>{const j=await shopCall('/coins/spin');if(j)toast(j.got?'🎰 대박! 🪙 +'+j.got:'오늘은 이미 뽑았어요')};
 window.shopQuest=async()=>{const j=await shopCall('/coins/quest');if(j)toast('🪙 +'+j.got)};
 
 // ⬆ 맨 위로

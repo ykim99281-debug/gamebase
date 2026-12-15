@@ -480,7 +480,7 @@ async function studio(req, res, p, admin, ip) {
   if (p[2] === 'games' && p[3] && p[4] === 'comments') {
     const g = pubGame(p[3]); if (!g) return json(res, 404, { error: 'not found' });
     const list = db.comments[g.slug] = db.comments[g.slug] || [];
-    if (req.method === 'GET') return json(res, 200, { open: db.settings.commentsOpen, list: list.filter(c => !c.hid).slice(-60).reverse().map(c => ({ id: c.id, nc: nameColor(SU(c.uid)), tt: titleOf(SU(c.uid)), av: SU(c.uid)?.avatar || '', name: c.name, text: c.text, at: c.at, lk: (c.lk || []).length, liked: !!user && (c.lk || []).includes(user.uid), mine: !!user && c.uid === user.uid, can: !!user && (c.uid === user.uid || g.owner === user.uid) })) });
+    if (req.method === 'GET') return json(res, 200, { open: db.settings.commentsOpen, list: list.filter(c => !c.hid).filter((c, i, a) => c.id === g.pinC || i >= a.length - 60).reverse().map(c => ({ id: c.id, nc: nameColor(SU(c.uid)), tt: titleOf(SU(c.uid)), av: SU(c.uid)?.avatar || '', name: c.name, text: c.text, at: c.at, lk: (c.lk || []).length, liked: !!user && (c.lk || []).includes(user.uid), pin: g.pinC === c.id, own: !!user && g.owner === user.uid, mine: !!user && c.uid === user.uid, can: !!user && (c.uid === user.uid || g.owner === user.uid) })).sort((a, z) => (z.pin ? 1 : 0) - (a.pin ? 1 : 0)) });
     if (!user) return json(res, 401, { error: '로그인이 필요해요' });
     if (req.method === 'POST' && !p[5]) {
       if (!db.settings.commentsOpen) return json(res, 403, { error: '지금은 댓글을 쉬고 있어요' });
@@ -495,6 +495,10 @@ async function studio(req, res, p, admin, ip) {
     if (req.method === 'POST' && p[5] && p[6] === 'like') { // 👍 helpful comment
       const c = list.find(x => x.id === p[5] && !x.hid); if (!c) return json(res, 404, { error: 'not found' }); if (c.uid === user.uid) return json(res, 400, { error: '내 댓글에는 못 눌러요' });
       c.lk = c.lk || []; const i = c.lk.indexOf(user.uid); if (i >= 0) c.lk.splice(i, 1); else { c.lk.push(user.uid); if (c.lk.length === 1) notify(c.uid, `👍 "${c.text.slice(0, 20)}" 댓글을 좋아해요 (${g.name})`); } save(); return json(res, 200, { lk: c.lk.length, liked: i < 0 });
+    }
+    if (req.method === 'POST' && p[5] && p[6] === 'pin') { // 📌 the game's owner pins one comment on top
+      if (g.owner !== user.uid) return json(res, 403, { error: '게임 주인만 고정할 수 있어요' }); const c = list.find(x => x.id === p[5] && !x.hid); if (!c) return json(res, 404, { error: 'not found' });
+      g.pinC = g.pinC === c.id ? '' : c.id; save(); return json(res, 200, { pin: !!g.pinC });
     }
     if (req.method === 'POST' && p[5] && p[6] === 'report') {
       const c = list.find(x => x.id === p[5]); if (!c) return json(res, 404, { error: 'not found' });
@@ -526,7 +530,19 @@ async function studio(req, res, p, admin, ip) {
   }
   if (p[2] === 'coins' && !p[3] && req.method === 'GET') {
     if (!user) return json(res, 401, { error: '로그인이 필요해요' });
-    const su = SU(user.uid); if (!su.refCode) { su.refCode = crypto.randomBytes(4).toString('hex'); save(); } return json(res, 200, { ref: su.refCode, refN: su.refN || 0, coins: su.coins || 0, owned: su.owned || [], equip: su.eq || {}, log: (su.cl || []).slice(0, 15), mult: db.settings.coinMult === 2 ? 2 : 1, today: su.cd && su.cd.d === dayKey() ? su.cd.n : 0, checked: su.sday === dayKey(), streak: su.sday === dayKey() || su.sday === dayKey(Date.now() - 864e5) ? su.streak || 0 : 0, sale: saleOf(), claim: (() => { const { B } = badgeCalc(user.uid); return B.filter(b => b[3] && !(su.bc || []).includes(b[1])).length; })(), qdone: su.qday === dayKey(), items: shopList().filter(x => !x.off || (su.owned || []).includes(x.id)) });
+    const su = SU(user.uid); if (!su.refCode) { su.refCode = crypto.randomBytes(4).toString('hex'); save(); } return json(res, 200, { ref: su.refCode, refN: su.refN || 0, coins: su.coins || 0, owned: su.owned || [], equip: su.eq || {}, log: (su.cl || []).slice(0, 15), mult: db.settings.coinMult === 2 ? 2 : 1, today: su.cd && su.cd.d === dayKey() ? su.cd.n : 0, checked: su.sday === dayKey(), streak: su.sday === dayKey() || su.sday === dayKey(Date.now() - 864e5) ? su.streak || 0 : 0, sale: saleOf(), claim: (() => { const { B } = badgeCalc(user.uid); return B.filter(b => b[3] && !(su.bc || []).includes(b[1])).length; })(), qdone: su.qday === dayKey(), spun: su.spd === dayKey(), items: shopList().filter(x => !x.off || (su.owned || []).includes(x.id)) });
+  }
+  if (p[2] === 'coins' && p[3] === 'spin' && req.method === 'POST') { // 🎰 lucky draw once a day
+    if (!user) return json(res, 401, { error: '로그인이 필요해요' }); const su = SU(user.uid);
+    if (su.spd === dayKey()) return json(res, 200, { got: 0, again: true, coins: su.coins || 0 }); su.spd = dayKey();
+    const r = Math.random(), n = r < 0.5 ? 3 : r < 0.8 ? 5 : r < 0.95 ? 10 : 25; const g = coin(user.uid, n, '행운 뽑기 🎰'); save(); return json(res, 200, { got: g, coins: su.coins || 0 });
+  }
+  if (p[2] === 'coins' && p[3] === 'gift' && req.method === 'POST') { // 🎁 give coins to a friend: 1-20 each, 30 a day
+    if (!user) return json(res, 401, { error: '로그인이 필요해요' }); const su = SU(user.uid), b = await body(req, 2e3) || {}, to = db.projects.studio.users[String(b.to || '')], n = Math.floor(Number(b.n));
+    if (!to || to.id === user.uid || to.banned) return json(res, 400, { error: '받을 수 없는 사람이에요' }); if (!(n >= 1 && n <= 20)) return json(res, 400, { error: '1~20개만 보낼 수 있어요' });
+    const d = dayKey(); if (!su.gd || su.gd.d !== d) su.gd = { d, n: 0 }; if (su.gd.n + n > 30) return json(res, 400, { error: '하루에 30개까지만 보낼 수 있어요' }); if ((su.coins || 0) < n) return json(res, 400, { error: '코인이 모자라요' });
+    su.gd.n += n; coin(user.uid, -n, to.name + '에게 선물 🎁'); SU(to.id).coins = (SU(to.id).coins || 0) + n; (SU(to.id).cl = SU(to.id).cl || []).unshift({ at: Date.now(), n, why: su.name + '님의 선물 🎁' }); if (SU(to.id).cl.length > 30) SU(to.id).cl.length = 30;
+    notify(to.id, `🎁 ${su.name}님이 코인 ${n}개를 선물했어요!`); save(); return json(res, 200, { ok: true, coins: su.coins || 0, left: 30 - su.gd.n });
   }
   if (p[2] === 'coins' && p[3] === 'quest' && req.method === 'POST') { // once a day (trust-based, small)
     if (!user) return json(res, 401, { error: '로그인이 필요해요' }); const su = SU(user.uid);
