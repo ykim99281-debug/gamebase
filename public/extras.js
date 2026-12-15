@@ -11,7 +11,7 @@ const LIM=()=>localStorage.lim==null?60:+localStorage.lim||0;
 window.setLim=function(){const v=prompt('하루 놀이 시간 목표 (분)\n넘으면 쉬라고 알려줘요. 0이면 꺼요.',LIM());if(v===null)return;const n=Math.max(0,Math.min(600,parseInt(v)||0));localStorage.lim=n;localStorage.removeItem('restDay');greet();toast(n?'⏳ 하루 '+n+'분으로 정했어요':'⏳ 알림을 껐어요')};
 // ⏱ 놀이 시간 기록 (게임을 열었다가 돌아오면 계산해요)
 const _seen=window.seen;
-window.seen=function(s){_seen(s);try{localStorage.playing=JSON.stringify({s,t:Date.now()});const tr=J('tried',[]);if(!tr.includes(s)){tr.push(s);localStorage.tried=JSON.stringify(tr.slice(-300))}}catch(e){}};
+window.seen=function(s){_seen(s);try{localStorage.playing=JSON.stringify({s,t:Date.now()});const tr=J('tried',[]);if(!tr.includes(s)){tr.push(s);localStorage.tried=JSON.stringify(tr.slice(-300));const n=tr.length,left=ALL.length?`(전체 ${ALL.length}개 중)`:'';if(n===1||n%5===0)setTimeout(()=>toast('🎉 새 게임 '+n+'개째 도전! '+left),500)}}catch(e){}};
 function back(){const p=J('playing',null);if(!p)return;localStorage.removeItem('playing');const min=Math.min(60,Math.round((Date.now()-p.t)/6e4));if(min<1)return;
   const pm=J('pm',{});if(pm.d!==today()){pm.d=today();pm.m=0}pm.m+=min;pm.all=(pm.all||0)+min;localStorage.pm=JSON.stringify(pm);greet();
   if(LIM()&&pm.m>=LIM()&&localStorage.restDay!==today()){localStorage.restDay=today();setTimeout(()=>toast('⏰ 오늘 목표 '+LIM()+'분을 넘었어요. 눈도 쉬어 줘요 👀'),600)}
