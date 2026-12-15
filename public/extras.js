@@ -5,7 +5,8 @@ const kst=()=>new Date(Date.now()+9*36e5), today=()=>kst().toISOString().slice(0
 
 // 👋 인사말 + 놀이 시간
 function greet(){const h=kst().getUTCHours();const m=h>=5&&h<11?'☀️ 좋은 아침이에요!':h<17&&h>=11?'😄 즐거운 오후예요!':h>=17&&h<22?'🌆 좋은 저녁이에요!':'🌙 늦었어요, 곧 잘 시간이에요!';
-  const pm=J('pm',{});const t=pm.d===today()?pm.m:0;$('greet').innerHTML=m+(t?` <span class="muted">· 오늘 ${t}분 놀았어요</span>`:'')}
+  const pm=J('pm',{});const t=pm.d===today()?pm.m:0;$('greet').innerHTML=m+(t?` <span class="muted">· 오늘 ${t}분 놀았어요</span>`:'')+(COINS!=null?` · <a href="#" onclick="shopOpen();return false" style="text-decoration:none">🪙 ${COINS}</a>`:'')}
+let COINS=null;
 // ⏱ 놀이 시간 기록 (게임을 열었다가 돌아오면 계산해요)
 const _seen=window.seen;
 window.seen=function(s){_seen(s);try{localStorage.playing=JSON.stringify({s,t:Date.now()});const tr=J('tried',[]);if(!tr.includes(s)){tr.push(s);localStorage.tried=JSON.stringify(tr.slice(-300))}}catch(e){}};
@@ -36,21 +37,23 @@ window.myStats=function(){const pm=J('pm',{}),tr=J('tried',[]).filter(s=>ALL.som
 
 // 🪙 코인 상점
 let SH=null,SHT='tt',TOP=null;
-async function shopLoad(){const r=await fetch('/api/studio/coins',{headers:AH()});if(!r.ok)return null;SH=await r.json();return SH}
+async function shopLoad(){const r=await fetch('/api/studio/coins',{headers:AH()});if(!r.ok)return null;SH=await r.json();COINS=SH.coins;if(!$('greet').querySelector('a[onclick^="rate"]'))greet();return SH}
+if(TOK)shopLoad();
 window.shopOpen=async function(){if(!TOK)return needLogin('코인 상점');show('shopBox');await shopLoad();shopDraw()};
 function shopDraw(){if(!SH)return;const own=SH.owned,eq=SH.equip||{};
   const items=SH.items.filter(i=>i.kind===SHT).map(i=>{const has=own.includes(i.id);let btn;
-    if(has&&(i.kind==='tt'||i.kind==='nc'))btn=eq[i.kind]===i.id?`<button class="btn sm rep" onclick="shopEq('','${i.kind}')">쓰는 중 ✔</button>`:`<button class="btn sm" onclick="shopEq('${esc(i.id)}','${i.kind}')">쓰기</button>`;
+    if(has&&(i.kind==='tt'||i.kind==='nc'||i.kind==='bg'))btn=eq[i.kind]===i.id?`<button class="btn sm rep" onclick="shopEq('','${i.kind}')">쓰는 중 ✔</button>`:`<button class="btn sm" onclick="shopEq('${esc(i.id)}','${i.kind}')">쓰기</button>`;
     else if(has)btn=`<button class="btn sm" onclick="shopAv('${esc(i.e)}')">그림으로 쓰기</button>`;
     else btn=`<button class="btn sm" ${SH.coins<i.price?'style="opacity:.5"':''} onclick="shopBuy('${esc(i.id)}')">🪙 ${i.price} 사기</button>`;
-    return `<div style="display:flex;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid #2a2f50"><span style="font-size:${i.kind==='av'?30:20}px;min-width:34px;text-align:center">${i.kind==='av'?i.e:i.kind==='nc'?i.e:'🏷'}</span><b style="flex:1">${i.kind==='tt'?esc(i.e+' '+i.name):i.kind==='nc'?esc(i.name+' 이름색'):esc(i.name)}</b>${btn}</div>`}).join('');
+    return `<div style="display:flex;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid #2a2f50"><span style="font-size:${i.kind==='av'?30:20}px;min-width:34px;text-align:center">${i.kind==='tt'?'🏷':i.e}</span><b style="flex:1">${i.kind==='tt'?esc(i.e+' '+i.name):i.kind==='nc'?esc(i.name+' 이름색'):i.kind==='bg'?esc(i.name+' 프로필 배경'):esc(i.name)}</b>${btn}</div>`}).join('');
   $('shopBody').innerHTML=`<div style="font-size:22px;margin:6px 0">🪙 <b>${SH.coins}</b> 코인 ${SH.mult===2?'<span class="tag">🎉 코인 2배 이벤트!</span>':''}</div>
   <div class="muted" style="margin-bottom:8px">코인은 가짜 돈이에요(진짜 돈이랑 상관없어요). 출석·별점·댓글·게임 공개·퀘스트로 모아요.</div>
   ${(()=>{const q=quest();return q.s.length>=3&&!SH.qdone?'<button class="btn" style="width:100%;margin-bottom:8px" onclick="shopQuest()">🎉 오늘의 퀘스트 보상 🪙 +5 받기</button>':''})()}
+  <div class="muted" style="margin:2px 0">오늘 활동 코인 <b>${SH.today||0}</b>/30 (별점·댓글) · 출석 ${SH.checked?'✅':'⬜'}</div>
   <div style="margin:4px 0">📅 출석 ${[1,2,3,4,5,6,7].map(d=>d<=(SH.streak%7||(SH.streak?7:0))?'🟡':'⚪').join(' ')} <span class="muted">${SH.streak}일 연속</span></div>
   ${SH.sale?`<div class="tag" style="margin-bottom:6px">🔥 세일 중! 모든 상품 ${SH.sale}% 싸요</div>`:''}
   ${SH.claim?`<button class="btn" style="width:100%;margin-bottom:8px" onclick="shopBadges()">🏅 새 배지 보상 🪙 받기 (${SH.claim}개 × 15)</button>`:''}
-  <div class="row" style="margin-bottom:6px"><button class="btn sm${SHT==='tt'?'':' rep'}" onclick="SHT2('tt')">🏷 칭호</button><button class="btn sm${SHT==='nc'?'':' rep'}" onclick="SHT2('nc')">🎨 이름색</button><button class="btn sm${SHT==='av'?'':' rep'}" onclick="SHT2('av')">😀 그림</button><button class="btn sm${SHT==='top'?'':' rep'}" onclick="SHT2('top')">🏆 순위</button></div>
+  <div class="row" style="margin-bottom:6px"><button class="btn sm${SHT==='tt'?'':' rep'}" onclick="SHT2('tt')">🏷 칭호</button><button class="btn sm${SHT==='nc'?'':' rep'}" onclick="SHT2('nc')">🎨 이름색</button><button class="btn sm${SHT==='bg'?'':' rep'}" onclick="SHT2('bg')">🖼 배경</button><button class="btn sm${SHT==='av'?'':' rep'}" onclick="SHT2('av')">😀 그림</button><button class="btn sm${SHT==='top'?'':' rep'}" onclick="SHT2('top')">🏆 순위</button></div>
   ${SHT==='top'?(TOP?TOP.map((t,k)=>`<div style="display:flex;gap:8px;padding:7px 0;border-bottom:1px solid #2a2f50"><b>${['🥇','🥈','🥉'][k]||(k+1)+'.'}</b><span style="flex:1;${t.nc?'color:'+t.nc:''}">${esc(t.av||'')} ${esc(t.name)} ${t.tt?'<span class=\"tag\">'+esc(t.tt)+'</span>':''}</span><b>🪙 ${t.coins}</b></div>`).join('')||'<p class="muted">아직 아무도 없어요</p>':'<p class="muted">불러오는 중…</p>'):(items||'<p class="muted">상품이 없어요</p>')}
   <h4 style="margin:12px 0 4px">📒 코인 기록</h4>${SH.log.length?SH.log.map(l=>`<div class="muted" style="display:flex;justify-content:space-between"><span>${esc(l.why)}</span><b style="color:${l.n>0?'#81c784':'#ef9a9a'}">${l.n>0?'+':''}${l.n}</b></div>`).join(''):'<span class="muted">아직 없어요</span>'}`}
 window.SHT2=async k=>{SHT=k;shopDraw();if(k==='top'){TOP=await (await fetch('/api/studio/coins/top')).json();shopDraw()}};

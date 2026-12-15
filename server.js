@@ -194,12 +194,14 @@ const cats = () => (db.settings.cats && db.settings.cats.length ? db.settings.ca
 const AVATARS = ['😀', '😎', '🤩', '🥳', '😺', '🐶', '🐼', '🦊', '🐸', '🦄', '🐲', '🤖', '👾', '👻', '🎃', '🌟', '🔥', '🍀', '🍉', '🍕', '⚽', '🎮', '🚀', '🌈'];
 // 🪙 virtual coins (no real money): earn by playing nicely, spend in the shop
 const SHOP = [['av', '👑', '왕관', 60], ['av', '🦁', '사자', 40], ['av', '🐉', '용', 50], ['av', '🚀', '로켓', 40], ['av', '🌈', '무지개', 40], ['av', '💎', '다이아', 100], ['av', '🧙', '마법사', 50], ['av', '🥷', '닌자', 50],
-  ['tt', '⚡', '번개손', 30], ['tt', '🌟', '스타', 50], ['tt', '🧠', '두뇌왕', 50], ['tt', '🎯', '명사수', 40], ['tt', '🏆', '챔피언', 100], ['tt', '🐢', '느긋이', 20], ['nc', '🔴', '빨강', 30], ['nc', '🟠', '주황', 30], ['nc', '🟡', '노랑', 30], ['nc', '🟢', '초록', 30], ['nc', '🔵', '파랑', 30], ['nc', '🟣', '보라', 30]]
+  ['tt', '⚡', '번개손', 30], ['tt', '🌟', '스타', 50], ['tt', '🧠', '두뇌왕', 50], ['tt', '🎯', '명사수', 40], ['tt', '🏆', '챔피언', 100], ['tt', '🐢', '느긋이', 20], ['nc', '🔴', '빨강', 30], ['nc', '🟠', '주황', 30], ['nc', '🟡', '노랑', 30], ['nc', '🟢', '초록', 30], ['nc', '🔵', '파랑', 30], ['nc', '🟣', '보라', 30], ['bg', '🌅', '노을', 40], ['bg', '🌊', '바다', 40], ['bg', '🌲', '숲', 40], ['bg', '🌌', '우주', 60], ['bg', '🍬', '솜사탕', 40]]
   .map(([k, e, n, p]) => ({ id: k + ':' + (k === 'av' ? e : n), kind: k, e, name: n, price: p }));
+const BGS = { 노을: 'linear-gradient(135deg,#ff7043,#ab47bc)', 바다: 'linear-gradient(135deg,#0288d1,#26c6da)', 숲: 'linear-gradient(135deg,#2e7d32,#9ccc65)', 우주: 'linear-gradient(135deg,#0d1b4c,#6a1b9a)', 솜사탕: 'linear-gradient(135deg,#f48fb1,#81d4fa)' };
 const NCOL = { 빨강: '#ff5252', 주황: '#ff9800', 노랑: '#ffd600', 초록: '#69f0ae', 파랑: '#40c4ff', 보라: '#e040fb' };
 const saleOf = () => [20, 50].includes(+((db.settings.shop || {}).sale)) ? +db.settings.shop.sale : 0;
 const shopList = () => { const o = (db.settings.shop || {}); return SHOP.map(x => ({ ...x, price: Math.floor(Math.max(0, Math.min(9999, Math.round(+(o.price || {})[x.id]) || x.price)) * (100 - saleOf()) / 100), off: (o.off || []).includes(x.id) })); };
 const titleOf = su => { const t = su && su.eq && su.eq.tt; const it = t && SHOP.find(x => x.id === t); return it && (su.owned || []).includes(t) ? it.e + ' ' + it.name : ''; };
+const bgOf = su => { const t = su && su.eq && su.eq.bg; return t && (su.owned || []).includes(t) ? BGS[t.slice(3)] || '' : ''; };
 const nameColor = su => { const t = su && su.eq && su.eq.nc; return t && (su.owned || []).includes(t) ? NCOL[t.slice(3)] || '' : ''; };
 function coin(uid, n, why, act) { // act=true → counts toward the daily activity cap (30)
   const su = SU(uid); if (!su || !n) return 0; n = Math.round(n);
@@ -472,7 +474,7 @@ async function studio(req, res, p, admin, ip) {
   if (p[2] === 'games' && p[3] && p[4] === 'comments') {
     const g = pubGame(p[3]); if (!g) return json(res, 404, { error: 'not found' });
     const list = db.comments[g.slug] = db.comments[g.slug] || [];
-    if (req.method === 'GET') return json(res, 200, { open: db.settings.commentsOpen, list: list.filter(c => !c.hid).slice(-60).reverse().map(c => ({ id: c.id, av: SU(c.uid)?.avatar || '', name: c.name, text: c.text, at: c.at, mine: !!user && c.uid === user.uid, can: !!user && (c.uid === user.uid || g.owner === user.uid) })) });
+    if (req.method === 'GET') return json(res, 200, { open: db.settings.commentsOpen, list: list.filter(c => !c.hid).slice(-60).reverse().map(c => ({ id: c.id, nc: nameColor(SU(c.uid)), tt: titleOf(SU(c.uid)), av: SU(c.uid)?.avatar || '', name: c.name, text: c.text, at: c.at, mine: !!user && c.uid === user.uid, can: !!user && (c.uid === user.uid || g.owner === user.uid) })) });
     if (!user) return json(res, 401, { error: '로그인이 필요해요' });
     if (req.method === 'POST' && !p[5]) {
       if (!db.settings.commentsOpen) return json(res, 403, { error: '지금은 댓글을 쉬고 있어요' });
@@ -514,7 +516,7 @@ async function studio(req, res, p, admin, ip) {
   }
   if (p[2] === 'coins' && !p[3] && req.method === 'GET') {
     if (!user) return json(res, 401, { error: '로그인이 필요해요' });
-    const su = SU(user.uid); return json(res, 200, { coins: su.coins || 0, owned: su.owned || [], equip: su.eq || {}, log: (su.cl || []).slice(0, 15), mult: db.settings.coinMult === 2 ? 2 : 1, streak: su.sday === dayKey() || su.sday === dayKey(Date.now() - 864e5) ? su.streak || 0 : 0, sale: saleOf(), claim: (() => { const { B } = badgeCalc(user.uid); return B.filter(b => b[3] && !(su.bc || []).includes(b[1])).length; })(), qdone: su.qday === dayKey(), items: shopList().filter(x => !x.off || (su.owned || []).includes(x.id)) });
+    const su = SU(user.uid); return json(res, 200, { coins: su.coins || 0, owned: su.owned || [], equip: su.eq || {}, log: (su.cl || []).slice(0, 15), mult: db.settings.coinMult === 2 ? 2 : 1, today: su.cd && su.cd.d === dayKey() ? su.cd.n : 0, checked: su.sday === dayKey(), streak: su.sday === dayKey() || su.sday === dayKey(Date.now() - 864e5) ? su.streak || 0 : 0, sale: saleOf(), claim: (() => { const { B } = badgeCalc(user.uid); return B.filter(b => b[3] && !(su.bc || []).includes(b[1])).length; })(), qdone: su.qday === dayKey(), items: shopList().filter(x => !x.off || (su.owned || []).includes(x.id)) });
   }
   if (p[2] === 'coins' && p[3] === 'quest' && req.method === 'POST') { // once a day (trust-based, small)
     if (!user) return json(res, 401, { error: '로그인이 필요해요' }); const su = SU(user.uid);
@@ -533,8 +535,8 @@ async function studio(req, res, p, admin, ip) {
   }
   if (p[2] === 'shop' && p[3] === 'equip' && req.method === 'POST') { // titles only (avatars use /avatar)
     if (!user) return json(res, 401, { error: '로그인이 필요해요' }); const b = await body(req, 300), su = SU(user.uid), id = b && b.id;
-    const kind = (b && b.kind) === 'nc' ? 'nc' : 'tt';
-    if (id) { if (!new RegExp('^' + kind + ':').test(id) || !(su.owned || []).includes(id)) return json(res, 400, { error: '가지고 있는 것만 쓸 수 있어요' }); } (su.eq = su.eq || {})[kind] = id || ''; save(); return json(res, 200, { title: titleOf(su), color: nameColor(su) });
+    const kind = ['nc', 'bg'].includes(b && b.kind) ? b.kind : 'tt';
+    if (id) { if (!new RegExp('^' + kind + ':').test(id) || !(su.owned || []).includes(id)) return json(res, 400, { error: '가지고 있는 것만 쓸 수 있어요' }); } (su.eq = su.eq || {})[kind] = id || ''; save(); return json(res, 200, { title: titleOf(su), color: nameColor(su), bg: bgOf(su) });
   }
   if (p[2] === 'checkin' && req.method === 'POST') { // daily attendance streak
     if (!user) return json(res, 401, { error: '로그인이 필요해요' });
@@ -564,7 +566,7 @@ async function studio(req, res, p, admin, ip) {
   if (p[2] === 'user' && p[3] && req.method === 'GET') { // public creator page
     const tu = SU(p[3]); if (!tu || tu.banned) return json(res, 404, { error: 'not found' });
     const gs = live().filter(g => g.owner === p[3]);
-    return json(res, 200, { id: tu.id, name: tu.name, tt: titleOf(tu), nc: nameColor(tu), bio: tu.bio || '', avatar: tu.avatar || '', verified: !!tu.verified, days: Math.floor((Date.now() - tu.created) / 864e5), streak: tu.best || 0,
+    return json(res, 200, { id: tu.id, name: tu.name, tt: titleOf(tu), nc: nameColor(tu), bg: bgOf(tu), bio: tu.bio || '', avatar: tu.avatar || '', verified: !!tu.verified, days: Math.floor((Date.now() - tu.created) / 864e5), streak: tu.best || 0,
       games: gs.map(gameInfo), plays: gs.reduce((n, g) => n + (g.plays || 0), 0), likes: gs.reduce((n, g) => n + (g.likes || []).length, 0) });
   }
   if (p[2] === 'profile' && req.method === 'GET') {
@@ -750,9 +752,14 @@ const server = http.createServer(async (req, res) => {
       const chat = []; for (const x of Object.values(db.projects.studio.users)) for (const m of thread('admin', x.id)) if (!m.bc && m.text && m.text.toLowerCase().includes(q)) chat.push({ uid: x.id, name: x.name, from: m.from, text: m.text.slice(0, 80), at: m.at });
       return json(res, 200, { users, games, log, chat: chat.sort((a, z) => z.at - a.at).slice(0, 10) });
     }
-    if (p[2] === 'coins' && req.method === 'GET') {
+    if (p[2] === 'coins' && !p[3] && req.method === 'GET') {
       const us = Object.values(db.projects.studio.users);
       return json(res, 200, { sale: saleOf(), total: us.reduce((n, u) => n + (u.coins || 0), 0), mult: db.settings.coinMult === 2 ? 2 : 1, richest: us.filter(u => u.coins).sort((a, z) => z.coins - a.coins).slice(0, 5).map(u => ({ id: u.id, name: u.name, coins: u.coins })), items: shopList() });
+    }
+    if (p[2] === 'coins' && p[3] === 'user' && p[4] && req.method === 'GET') { const su = SU(p[4]); if (!su) return json(res, 404, { error: 'not found' }); return json(res, 200, { name: su.name, coins: su.coins || 0, log: su.cl || [], owned: su.owned || [], eq: su.eq || {}, gr: su.gr || 0 }); }
+    if (p[2] === 'shop' && p[3] === 'give' && req.method === 'POST') { // hand out a shop item (contest prize)
+      const b = await body(req, 300), su = b && SU(b.uid), it = SHOP.find(x => x.id === (b && b.id)); if (!su || !it) return json(res, 404, { error: '사람이나 상품을 찾을 수 없어요' });
+      if (!(su.owned = su.owned || []).includes(it.id)) { su.owned.push(it.id); notify(su.id, `🎁 관리자가 "${it.e} ${it.name}"을(를) 선물했어요! 상점에서 써 봐요`); logEv('admin', `상품 선물: ${it.name} → ${su.name}`); save(); } return json(res, 200, { owned: su.owned });
     }
     if (p[2] === 'coins' && p[3] === 'grant' && req.method === 'POST') { // give or take coins
       const b = await body(req, 500), su = b && SU(b.uid), n = Math.round(Number(b && b.amount)); if (!su) return json(res, 404, { error: '그 사람을 찾을 수 없어요' }); if (!n || Math.abs(n) > 1000) return json(res, 400, { error: '코인은 -1000~1000개까지예요' });
