@@ -390,6 +390,13 @@ server.listen(0, async () => {
         assert.equal((await aj('POST', '/shop/give', { uid: bu.user.id, id: 'av:💎' }))[1].owned.includes('av:💎'), true, 'admin gives item'); assert.equal((await aj('POST', '/shop/give', { uid: bu.user.id, id: 'zzz' }))[0], 404);
         const gl3 = await (await fetch(base + '/api/studio/games')).json(); await cj('POST', '/games/' + gl3[2].slug + '/comments', { text: '색 이름 댓글' });
         const cl = (await (await fetch(base + '/api/studio/games/' + gl3[2].slug + '/comments')).json()).list; assert.ok(cl.some(c => c.nc === '#ff5252' && c.tt === '🌟 스타'), 'comment shows title and name color'); }
+      { // 🗂 game data tools
+        for (let k = 1; k <= 4; k++) { const [, uu] = await f('POST', '/auth/signup', { email: 'gd' + k + '@x.com', password: 'secret1', name: 'G' + k }); await f('POST', '/boards/sus', { score: k === 4 ? 100000 : 10 * k }, { authorization: 'Bearer ' + uu.token }); }
+        const gd = (await aj('GET', '/gdata'))[1]; assert.ok(gd.table.length >= 3 && gd.table[0].days.length === 30, 'game table with 30-day history'); assert.ok(gd.storage.total > 0 && gd.storage.biggest.length >= 1);
+        assert.ok(gd.suspicious.some(x => x.board === 'sus' && x.score === 100000 && x.name === 'G4'), 'outlier score flagged'); assert.ok(Array.isArray(gd.checks.noDesc) && typeof gd.orphans.comments === 'number');
+        const sr = (await aj('GET', '/gdata/source?slug=' + gd.table[0].slug))[1]; assert.ok(sr.text.includes('<') && sr.files.includes('index.html'), 'admin can read game source'); assert.equal((await aj('GET', '/gdata/source?slug=nope'))[0], 404);
+        assert.equal((await fetch(base + '/api/admin/gdata')).status, 401);
+        const cu = (await aj('POST', '/gdata/cleanup', {}))[1]; assert.ok(typeof cu.comments === 'number' && typeof cu.boards === 'number'); }
       const ap = (await aj('PUT', '/shop', { price: { 'tt:번개손': 7 }, off: ['tt:🐢'], mult: 2 }))[1]; assert.equal(ap.items.find(x => x.id === 'tt:번개손').price, 7); assert.equal(ap.mult, 2);
       const b2 = (await cj('GET', '/coins'))[1].coins; await cj('POST', '/coins/quest', {}); await aj('PUT', '/shop', { off: [], price: { 'tt:번개손': 30 }, mult: 1 });
       const st9 = (await aj('GET', '/coins'))[1]; assert.ok(st9.total > 0 && st9.richest.length >= 1 && st9.items.length >= 10, 'admin coin overview');

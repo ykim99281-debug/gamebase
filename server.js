@@ -234,7 +234,7 @@ async function serveGame(req, res, u, p) { // GET /g/<slug>/<path>
   let rel; try { rel = decodeURIComponent(p.slice(2).join('/')) || 'index.html'; } catch { rel = ''; }
   const f = g.files[rel];
   if (!f) { res.writeHead(404, { 'content-type': 'text/plain' }); return res.end('Not found'); }
-  if (rel === 'index.html' && !g.pending) { const pk = ipOf(req) + '|' + g.slug, now = Date.now(); if ((playSeen.get(pk) || 0) < now - 18e5) { playSeen.set(pk, now); g.plays = (g.plays || 0) + 1; if ([10, 50, 100, 500, 1000].includes(g.plays)) notify(g.owner, `🎉 "${g.name}" 게임이 ${g.plays}번 플레이됐어요!`); { const dk = dayKey(), pd = g.pd = g.pd || {}; pd[dk] = (pd[dk] || 0) + 1; for (const k of Object.keys(pd)) if (k < dayKey(Date.now() - 7 * 864e5)) delete pd[k]; } incStat('plays'); save(); } if (playSeen.size > 5000) playSeen.clear(); } // one play per visitor per 30 min
+  if (rel === 'index.html' && !g.pending) { const pk = ipOf(req) + '|' + g.slug, now = Date.now(); if ((playSeen.get(pk) || 0) < now - 18e5) { playSeen.set(pk, now); g.plays = (g.plays || 0) + 1; if ([10, 50, 100, 500, 1000].includes(g.plays)) notify(g.owner, `🎉 "${g.name}" 게임이 ${g.plays}번 플레이됐어요!`); { const dk = dayKey(), pd = g.pd = g.pd || {}; pd[dk] = (pd[dk] || 0) + 1; for (const k of Object.keys(pd)) if (k < dayKey(Date.now() - 30 * 864e5)) delete pd[k]; } incStat('plays'); save(); } if (playSeen.size > 5000) playSeen.clear(); } // one play per visitor per 30 min
   const headers = { 'content-type': f.type, 'x-content-type-options': 'nosniff', 'access-control-allow-origin': '*', 'cache-control': 'no-cache',
     // Untrusted games run in an opaque origin (can't read the console's saved admin key). Only the admin's own games can be "trusted".
     ...(g.trusted ? {} : { 'content-security-policy': 'sandbox allow-scripts allow-forms allow-pointer-lock allow-modals' }) };
@@ -279,6 +279,7 @@ async function dropGame(slug) {
   delete P.games[slug]; delete db.comments[slug]; if (P.id === 'g-' + slug) delete db.projects[P.id];
   await blobDel(slug); save(); return true;
 }
+const days30 = g => Array.from({ length: 30 }, (_, i) => (g.pd || {})[dayKey(Date.now() - (29 - i) * 864e5)] || 0);
 const days7 = g => Array.from({ length: 7 }, (_, i) => (g.pd || {})[dayKey(Date.now() - (6 - i) * 864e5)] || 0);
 const gameInfo = g => ({ slug: g.slug, name: g.name, by: g.ownerName || null, created: g.created, size: gameSize(g), plays: g.plays || 0, featured: !!g.featured, desc: g.desc || '', cat: g.cat || '', pending: !!g.pending, av: (g.owner && db.projects.studio.users[g.owner]?.avatar) || '', uid: g.owner && g.owner !== 'admin' ? g.owner : '', wk: Object.entries(g.pd || {}).reduce((n, [k, v]) => k >= dayKey(Date.now() - 7 * 864e5) ? n + v : n, 0), ver: !!(g.owner && db.projects.studio.users[g.owner]?.verified), tt: titleOf(g.owner && db.projects.studio.users[g.owner]), nc: nameColor(g.owner && db.projects.studio.users[g.owner]), likes: (g.likes || []).length, comments: (db.comments[g.slug] || []).length, rn: Object.keys(g.rt || {}).length, rate: Object.keys(g.rt || {}).length ? Math.round(Object.values(g.rt).reduce((a, b) => a + b, 0) / Object.keys(g.rt).length * 10) / 10 : 0 });
 async function adminGames(req, res, p, P) { // admin only: list / upload / delete (own, trusted-capable games)
@@ -733,7 +734,7 @@ const server = http.createServer(async (req, res) => {
       logEv('admin', '설정을 바꿨어요'); save(); }
     return json(res, 200, db.settings);
   }
-  if (p[1] === 'admin' && ['boards', 'board', 'daily', 'search', 'cleanup', 'security', 'seed', 'bulk', 'news', 'coins', 'shop'].includes(p[2])) {
+  if (p[1] === 'admin' && ['boards', 'board', 'daily', 'search', 'cleanup', 'security', 'seed', 'bulk', 'news', 'coins', 'shop', 'gdata'].includes(p[2])) {
     if (!admin) return json(res, 401, { error: 'admin key required' });
     const names = Object.fromEntries(Object.values(db.projects).map(x => [x.id, x.id === 'default' ? '기본 프로젝트' : x.id === 'studio' ? '만드는 사람들' : (Object.values(x.games || {})[0]?.name || x.name)]));
     if (p[2] === 'boards') return json(res, 200, Object.values(db.projects).flatMap(x => Object.entries(x.boards || {}).map(([name, bd]) => { const es = Object.values(bd.entries), top = es.sort((a, z) => bd.order === 'asc' ? a.score - z.score : z.score - a.score)[0];
@@ -751,6 +752,35 @@ const server = http.createServer(async (req, res) => {
       const log = db.log.filter(e => e.text.toLowerCase().includes(q)).slice(-10).reverse();
       const chat = []; for (const x of Object.values(db.projects.studio.users)) for (const m of thread('admin', x.id)) if (!m.bc && m.text && m.text.toLowerCase().includes(q)) chat.push({ uid: x.id, name: x.name, from: m.from, text: m.text.slice(0, 80), at: m.at });
       return json(res, 200, { users, games, log, chat: chat.sort((a, z) => z.at - a.at).slice(0, 10) });
+    }
+    if (p[2] === 'gdata') { // 🗂 game data tools
+      const all = Object.values(db.projects).flatMap(P => Object.values(P.games || {}));
+      if (p[3] === 'source' && req.method === 'GET') { // read a game's file (review / debugging)
+        const slug = u.searchParams.get('slug') || '', [, g] = findGame(slug); if (!g) return json(res, 404, { error: 'not found' });
+        const rel = u.searchParams.get('file') || 'index.html', f = g.files[rel]; if (!f) return json(res, 404, { error: '그 파일이 없어요', files: Object.keys(g.files) });
+        if (!/^(text\/|application\/(json|javascript))/.test(f.type)) return json(res, 400, { error: '글자 파일만 볼 수 있어요', files: Object.keys(g.files) });
+        const buf = await blobGet(slug, f.id); return json(res, 200, { file: rel, files: Object.keys(g.files), size: f.size, text: buf ? buf.toString('utf8').slice(0, 200000) : '', cut: !!buf && buf.length > 200000 });
+      }
+      if (p[3] === 'cleanup' && req.method === 'POST') { // leftovers of deleted games / empty boards
+        const slugs = new Set(all.map(g => g.slug)); let comments = 0, boards = 0, projects = 0;
+        for (const k of Object.keys(db.comments)) if (!slugs.has(k)) { delete db.comments[k]; comments++; }
+        for (const P of Object.values(db.projects)) for (const [n, bd] of Object.entries(P.boards || {})) if (!Object.keys(bd.entries || {}).length) { delete P.boards[n]; boards++; }
+        for (const id of Object.keys(db.projects)) if (id.startsWith('g-') && !(db.projects[id].games && Object.keys(db.projects[id].games).length) && !slugs.has(id.slice(2))) { delete db.projects[id]; projects++; }
+        logEv('admin', `게임 데이터 청소 (댓글 ${comments}, 빈 랭킹 ${boards}, 빈 프로젝트 ${projects})`); save(); return json(res, 200, { comments, boards, projects });
+      }
+      if (req.method !== 'GET') return json(res, 404, { error: 'not found' });
+      const cut7 = dayKey(Date.now() - 7 * 864e5);
+      const table = all.map(g => { const i = gameInfo(g), d = days30(g); return { slug: g.slug, name: g.name, by: g.ownerName || '', cat: g.cat || '', plays: g.plays || 0, wk: i.wk, d30: d.reduce((a, b) => a + b, 0), days: d, likes: i.likes, comments: i.comments, rate: i.rate, rn: i.rn, reports: (g.reports || []).length, size: gameSize(g), files: Object.keys(g.files).length, hidden: !!g.hidden, pending: !!g.pending, created: g.created, desc: !!g.desc, trusted: !!g.trusted }; });
+      const byOwner = {}; for (const t of table) byOwner[t.by || '(관리자)'] = (byOwner[t.by || '(관리자)'] || 0) + t.size;
+      const rated = table.filter(t => t.rn >= 3 && t.rate < 2.5);
+      const checks = { noDesc: table.filter(t => !t.desc).map(t => t.slug), noCat: table.filter(t => !t.cat).map(t => t.slug), lowRated: rated.map(t => t.slug), sleeping: table.filter(t => !t.pending && Date.now() - t.created > 7 * 864e5 && t.d30 === 0).map(t => t.slug), big: table.filter(t => t.size > 3 * 1048576).map(t => t.slug) };
+      const sus = []; for (const P of Object.values(db.projects)) for (const [n, bd] of Object.entries(P.boards || {})) { const es = Object.values(bd.entries || {}); if (es.length < 4) continue;
+        const sc = es.map(e => e.score).sort((a, z) => a - z), med = sc[Math.floor(sc.length / 2)] || 0, hi = bd.order === 'asc' ? null : sc[sc.length - 1];
+        if (bd.order !== 'asc' && med > 0 && hi > med * 20) { const e = es.find(x => x.score === hi); sus.push({ pid: P.id, board: n, uid: e.uid || Object.keys(bd.entries).find(k => bd.entries[k] === e), name: e.name, score: hi, median: med }); } }
+      let orphans = { comments: Object.keys(db.comments).filter(k => !table.some(t => t.slug === k)).length, boards: 0, projects: 0 };
+      for (const P of Object.values(db.projects)) for (const bd of Object.values(P.boards || {})) if (!Object.keys(bd.entries || {}).length) orphans.boards++;
+      for (const id of Object.keys(db.projects)) if (id.startsWith('g-') && !(db.projects[id].games && Object.keys(db.projects[id].games).length) && !table.some(t => 'g-' + t.slug === id)) orphans.projects++;
+      return json(res, 200, { table, storage: { total: table.reduce((n, t) => n + t.size, 0), byOwner: Object.entries(byOwner).sort((a, z) => z[1] - a[1]).slice(0, 8), biggest: [...table].sort((a, z) => z.size - a.size).slice(0, 5).map(t => ({ slug: t.slug, name: t.name, size: t.size })) }, checks, suspicious: sus, orphans });
     }
     if (p[2] === 'coins' && !p[3] && req.method === 'GET') {
       const us = Object.values(db.projects.studio.users);
