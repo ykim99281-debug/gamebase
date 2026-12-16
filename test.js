@@ -296,6 +296,7 @@ server.listen(0, async () => {
   assert.equal((await sj('POST', '/auth/signup', { email: 'c6@x.com', password: 'secret1', name: 'Six' }))[0], 403, 'invite code needed');
   assert.equal((await sj('POST', '/auth/signup', { email: 'c6@x.com', password: 'secret1', name: 'Six', code: 'abc12' }))[0], 201, 'right code works'); await aj('PUT', '/settings', { inviteCode: '' });
   assert.ok((await (await fetch(base + '/g/queued/')).text()).includes('data-gbhome'), 'home button injected in untrusted games');
+  assert.ok((await (await fetch(base + '/g/queued/')).text()).includes('?report=queued'), 'report button injected');
   assert.ok(!(await (await fetch(base + '/g/own/')).text().catch(() => '')).includes('data-gbhome'), 'not in trusted games');
   assert.ok((await sj('GET', '/games'))[1].every(g => typeof g.wk === 'number'), 'weekly plays field');
   assert.equal((await sj('POST', '/chat/report/' + c4.user.id, { reason: 'rude' }, c5.token))[0], 201, 'person report');

@@ -16,7 +16,7 @@ h2.t{font-size:16px;margin:18px 0 8px;color:#ffcc80;display:flex;align-items:cen
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
 .card{background:#171b2f;border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:6px}
 .card h3{margin:0;font-size:17px;word-break:break-all}.muted{color:#8a90b0;font-size:13px}
-.row{display:flex;gap:6px;margin-top:6px}.row .btn{flex:1}.row .rep{flex:0 0 auto}
+.row{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.row .btn{flex:1 1 auto}.row .rep{flex:0 0 auto}.card .row>a.btn{flex:1 0 100%}
 .hero{background:linear-gradient(135deg,#3949ab,#7e57c2);border-radius:16px;padding:16px;display:flex;gap:12px;align-items:center;margin-bottom:14px}
 .hero .big{font-size:38px}.hero b{font-size:18px}
 .strip{display:flex;gap:10px;overflow-x:auto;padding-bottom:6px;-webkit-overflow-scrolling:touch}
@@ -130,7 +130,7 @@ function drawTop(){
   const cr=Object.values(by).sort((a,b)=>b.score-a.score).slice(0,6);$('crBox').hidden=cr.length<2;
   $('cr').innerHTML=cr.map((c,i)=>`<button class="btn sm rep" onclick="who('${esc(c.n)}')">${i===0?'👑 ':''}${esc(c.n)}${c.ver?' ✔':''} · ${c.games}게임</button>`).join('')}
 async function load(n=0){
-  try{const r=await fetch('/api/studio/games');if(!r.ok)throw 0;ALL=await r.json();draw();resumeBtn()}
+  try{const r=await fetch('/api/studio/games');if(!r.ok)throw 0;ALL=await r.json();draw();resumeBtn();try{const rp=new URLSearchParams(location.search).get('report');if(rp){const g=ALL.find(x=>x.slug===rp);history.replaceState(null,'',location.pathname);if(g)rep(g.slug,g.name)}}catch(e){}}
   catch(e){if(n<8){$('list').innerHTML='<p class="muted">😴 서버가 깨어나는 중이에요… 잠깐만 기다려요 ('+(n+1)+')</p>';setTimeout(()=>load(n+1),5000)}
     else $('list').innerHTML='<p class="muted">불러오지 못했어요. <a href="#" onclick="load();return false">다시 시도</a></p>'}}
 function who(n){if(!n)return;$('q').value=n;PAGE=1;draw();$('q').scrollIntoView({behavior:'smooth'})}
