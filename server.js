@@ -769,8 +769,14 @@ const server = http.createServer(async (req, res) => {
       logEv('admin', '설정을 바꿨어요'); save(); }
     return json(res, 200, db.settings);
   }
-  if (p[1] === 'admin' && ['boards', 'board', 'daily', 'search', 'cleanup', 'security', 'seed', 'bulk', 'news', 'coins', 'shop', 'gdata'].includes(p[2])) {
+  if (p[1] === 'admin' && ['boards', 'board', 'daily', 'search', 'cleanup', 'security', 'seed', 'bulk', 'news', 'coins', 'shop', 'gdata', 'insights'].includes(p[2])) {
     if (!admin) return json(res, 401, { error: 'admin key required' });
+    if (p[2] === 'insights' && req.method === 'GET') { // 📊 14-day activity, report reasons, sleeping accounts
+      const daily = [...Array(14)].map((_, i) => { const k = dayKey(Date.now() - (13 - i) * 864e5), d = db.stats[k] || {}; return { day: k.slice(5), signups: d.signups || 0, plays: d.plays || 0, msgs: d.msgs || 0, uploads: d.uploads || 0 }; });
+      const reasons = {}; for (const P of Object.values(db.projects)) for (const g of Object.values(P.games || {})) for (const r of (g.rr || [])) reasons[r] = (reasons[r] || 0) + 1;
+      const cut = Date.now() - 30 * 864e5, sleepers = Object.values(db.projects.studio.users).filter(u => (u.last || u.created) < cut).sort((a, z) => (a.last || a.created) - (z.last || z.created));
+      return json(res, 200, { daily, reasons: Object.entries(reasons).sort((a, z) => z[1] - a[1]).map(([r, n]) => ({ r, n })), sleepers: sleepers.length, sleeperList: sleepers.slice(0, 20).map(u => ({ id: u.id, name: u.name, last: u.last || 0, created: u.created })) });
+    }
     const names = Object.fromEntries(Object.values(db.projects).map(x => [x.id, x.id === 'default' ? '기본 프로젝트' : x.id === 'studio' ? '만드는 사람들' : (Object.values(x.games || {})[0]?.name || x.name)]));
     if (p[2] === 'boards') return json(res, 200, Object.values(db.projects).flatMap(x => Object.entries(x.boards || {}).map(([name, bd]) => { const es = Object.values(bd.entries), top = es.sort((a, z) => bd.order === 'asc' ? a.score - z.score : z.score - a.score)[0];
       return { pid: x.id, project: names[x.id], board: name, order: bd.order, count: es.length, top: top ? { name: top.name, score: top.score } : null }; })));
