@@ -804,6 +804,11 @@ const server = http.createServer(async (req, res) => {
         if (!/^(text\/|application\/(json|javascript))/.test(f.type)) return json(res, 400, { error: '글자 파일만 볼 수 있어요', files: Object.keys(g.files) });
         const buf = await blobGet(slug, f.id); return json(res, 200, { file: rel, files: Object.keys(g.files), size: f.size, text: buf ? buf.toString('utf8').slice(0, 200000) : '', cut: !!buf && buf.length > 200000 });
       }
+      if (p[3] === 'owner' && req.method === 'POST') { // 👤 hand a game over to another account (owner only)
+        if (actor.role !== 'owner') return json(res, 403, { error: '사장만 할 수 있어요' }); const b = await body(req, 2e3) || {}, [, g] = findGame(b.slug), nu = db.projects.studio.users[String(b.to || '')];
+        if (!g || !nu || nu.banned) return json(res, 404, { error: '게임이나 받을 사람을 못 찾았어요' }); const old = g.ownerName || '-'; g.owner = nu.id; g.ownerName = nu.name; if (g.pending === undefined) g.pending = false;
+        logEv('admin', `게임 주인 바꿈: ${g.name} (${old} → ${nu.name})`); notify(nu.id, `🎮 "${g.name}" 게임이 내 계정으로 옮겨졌어요!`); save(); return json(res, 200, gameInfo(g));
+      }
       if (p[3] === 'edit' && req.method === 'POST') { // fix a game's numbers and text
         const b = await body(req, 3e3); if (!b) return json(res, 400, { error: 'invalid json' }); const [, g] = findGame(b.slug); if (!g) return json(res, 404, { error: 'not found' }); const ch = [];
         if ('plays' in b) { const n = Math.round(Number(b.plays)); if (!(n >= 0 && n <= 1e9)) return json(res, 400, { error: '플레이 수는 0 이상이어야 해요' }); if (n !== (g.plays || 0)) { ch.push(`플레이 ${g.plays || 0}→${n}`); g.plays = n; } }
