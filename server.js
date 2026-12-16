@@ -650,7 +650,7 @@ async function studio(req, res, p, admin, ip) {
     SU(user.uid).name = n; for (const g of Object.values(db.projects).flatMap(P => Object.values(P.games || {}))) if (g.owner === user.uid) g.ownerName = n;
     save(); return json(res, 200, { name: n });
   }
-  if (p[2] === 'games' && !p[3] && req.method === 'GET') return json(res, 200, live().sort((a, z) => ((z.featured || promoOn(z)) ? 1 : 0) - ((a.featured || promoOn(a)) ? 1 : 0) || z.created - a.created).map(gameInfo));
+  if (p[2] === 'games' && !p[3] && req.method === 'GET') { const mine = user ? Object.values(db.projects).flatMap(P => Object.values(P.games || {})).filter(g => g.owner === user.uid && g.pending && !g.hidden).map(gameInfo) : []; return json(res, 200, [...live().sort((a, z) => ((z.featured || promoOn(z)) ? 1 : 0) - ((a.featured || promoOn(a)) ? 1 : 0) || z.created - a.created).map(gameInfo), ...mine]); }
   if (p[2] === 'mine' && req.method === 'GET') {
     if (!user) return json(res, 401, { error: '로그인이 필요해요' });
     return json(res, 200, Object.values(db.projects).flatMap(P => Object.values(P.games || {})).filter(g => g.owner === user.uid).map(g => ({ ...gameInfo(g), days: days7(g), hidden: !!g.hidden })));

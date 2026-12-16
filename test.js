@@ -224,6 +224,7 @@ server.listen(0, async () => {
   const [aps, apr] = await sj('POST', '/games', { ...gp('queued'), desc: '재미있는 게임', cat: '퍼즐' }, ap.token); assert.equal(aps, 201); assert.equal(apr.pending, true, 'new game waits for approval');
   assert.equal((await fetch(base + '/g/queued/')).status, 404, 'pending game not public');
   assert.ok(!(await sj('GET', '/games'))[1].some(g => g.slug === 'queued'), 'pending not listed');
+  assert.ok((await sj('GET', '/games', null, ap.token))[1].some(g => g.slug === 'queued' && g.pending), 'owner sees own pending game');
   assert.ok((await aj('GET', '/allgames'))[1].find(g => g.slug === 'queued').pending, 'admin sees pending');
   const pvu = (await aj('POST', '/allgames/queued/preview'))[1].url; assert.equal((await fetch(base + pvu)).status, 200, 'admin preview link works');
   assert.equal((await aj('POST', '/allgames/queued/approve'))[0], 200); assert.equal((await fetch(base + '/g/queued/')).status, 200, 'approved game is public');
