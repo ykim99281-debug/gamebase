@@ -206,7 +206,7 @@ fetch('/api/studio/events').then(r=>r.json()).then(es=>{$('events').innerHTML=(e
 if(TOK){fetch('/api/studio/favs',{headers:AH()}).then(r=>r.json()).then(l=>{FAVS=Array.isArray(l)?l:[];draw()}).catch(()=>{});
   fetch('/api/studio/checkin',{method:'POST',headers:AH(),body:'{}'}).then(r=>r.json()).then(j=>{if(j.fresh)toast((j.coins?'🪙 +'+j.coins+' ':'')+'🔥 '+j.streak+'일 연속 출석! '+(j.streak>=7?'대단해요!':'내일도 와요'))}).catch(()=>{});
   fetch('/api/studio/notifs',{headers:AH()}).then(r=>r.json()).then(j=>{if(j.unread){$('nb').textContent=j.unread>99?'99+':j.unread;$('nb').style.display='block'}}).catch(()=>{})}
-if(TOK)fetch('/api/studio/me',{headers:AH()}).then(r=>r.json()).then(j=>{ME=j.id||'';draw()}).catch(()=>{});
+if(TOK)fetch('/api/studio/auth/me',{headers:AH()}).then(r=>r.json()).then(j=>{ME=j.id||'';draw()}).catch(()=>{});
 if(TOK)fetch('/api/studio/liked',{headers:AH()}).then(r=>r.json()).then(l=>{LIKED=Array.isArray(l)?l:[];draw()}).catch(()=>{});
 load();
 (async()=>{if(!TOK)return;try{const r=await fetch('/api/studio/chat/inbox',{headers:AH()});if(!r.ok)return;const j=await r.json();if(j.unread){$('cb').textContent=j.unread>99?'99+':j.unread;$('cb').style.display='block'}}catch(e){}})();
