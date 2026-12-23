@@ -107,7 +107,7 @@ const isMuted=u=>!isTop(u)&&liveActs('mute').some(a=>a.uid===u&&ago(a)<6e5&&(isT
 const boost=()=>liveActs('event').some(a=>ago(a)<6e5);
 const applying=p=>(p.apply|0)>(((top_||{}).rejected||{})[p._owner]|0)&&(p.rank|0)>=5&&!isAdmin(p._owner)&&!isBan(p._owner);
 const nameOf=p=>String(p&&p.name||'?').slice(0,10);
-const col=c=>gb.collection(c);
+const col=c=>gb.collection('gwan-'+c); // 다른 기본 게임과 데이터가 섞이지 않게
 const ERR={'invalid credentials':'아이디나 비밀번호가 달라요.','email taken':'이미 있는 아이디예요. 다른 아이디를 써 주세요.','too many attempts, try again in a minute':'너무 많이 시도했어요. 1분 뒤에 다시 해 주세요.','rate limit exceeded':'요청이 너무 많아요. 잠시 후 다시 해 주세요.','forbidden':'권한이 없어요.','Failed to fetch':'서버에 연결할 수 없어요. 잠시 후 다시 해 주세요.'};
 const errText=e=>ERR[e.message]||e.message||'문제가 생겼어요. 다시 해 주세요.';
 const safe=async f=>{try{return await f()}catch(e){toast(errText(e));return null}};
@@ -137,7 +137,7 @@ async function online(){
   col('config').subscribe(d=>{top_=d.find(x=>x._id==='top')||null;got.c=1;sync()});
   col('players').subscribe(d=>{const seen=new Set();players=d.sort((a,b)=>a._created-b._created).filter(x=>x._owner&&!seen.has(x._owner)&&seen.add(x._owner));got.p=1;sync()});
   col('acts').subscribe(d=>{acts=d;got.a=1;sync()});
-  gb.joinRoom('lobby',{busy:playing},64);
+  gb.joinRoom('gwanrisil',{busy:playing},64);
 }
 let making=false;
 async function sync(){if(!got.c||!got.p||!got.a)return;const f=P(me.id);if(f)mine=f;
